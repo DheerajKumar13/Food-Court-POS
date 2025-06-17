@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { usePos } from '@/context/PosContext';
-import { Edit3, HardHat, PackageSearch, PlusCircle, List, Search as SearchIcon, UploadCloud, FileSpreadsheet, AlertTriangle, CheckCircle, XCircle } from 'lucide-react';
+import { Edit3, HardHat, PackageSearch, PlusCircle, List, Search as SearchIcon, UploadCloud, FileSpreadsheet, AlertTriangle, CheckCircle, XCircle, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Separator } from '@/components/ui/separator';
@@ -15,7 +15,8 @@ import Papa from 'papaparse';
 import { useToast } from "@/hooks/use-toast";
 import type { Item, Category } from '@/types';
 import { v4 as uuidv4 } from 'uuid';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'; // Removed DialogClose as it's handled by onOpenChange
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -37,13 +38,14 @@ interface PreviewItem {
 
 
 export default function EditItemListPage() {
-  const { items, formatCurrency, categories, addItemToContext } = usePos();
+  const { items, formatCurrency, categories, addItemToContext, deleteItemFromContext } = usePos();
   const [searchTerm, setSearchTerm] = useState('');
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [itemsToPreview, setItemsToPreview] = useState<PreviewItem[]>([]);
   const [isPreviewDialogOpen, setIsPreviewDialogOpen] = useState(false);
+  const [itemToDelete, setItemToDelete] = useState<Item | null>(null);
 
   const filteredItems = items.filter(item =>
     item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -111,7 +113,6 @@ export default function EditItemListPage() {
             const categoryExists = categories.find(cat => cat.id === String(category_id).trim());
             if (!categoryExists) {
               validationMessages.push(`Category ID "${category_id}" not found.`);
-              // This could be a warning or an error depending on policy. For now, let's make it an error.
               isValid = false; 
             } else {
               categoryName = categoryExists.name;
@@ -126,7 +127,7 @@ export default function EditItemListPage() {
             if (isNaN(parsedPrice) || parsedPrice < 0) {
               validationMessages.push(`Invalid price: "${price}". Must be a non-negative number.`);
               isValid = false;
-              parsedPrice = undefined; // Ensure it's not used if invalid
+              parsedPrice = undefined; 
             }
           }
 
@@ -155,7 +156,6 @@ export default function EditItemListPage() {
 
         setItemsToPreview(previewList);
         setIsPreviewDialogOpen(true);
-        // File input reset is handled after dialog actions
       },
       error: (error) => {
         toast({
@@ -180,9 +180,8 @@ export default function EditItemListPage() {
           category: previewItem.categoryId,
           price: previewItem.parsedPrice,
           itemCode: previewItem.itemCode,
-          // description and imageUrl are not part of this import
         };
-        addItemToContext(newItem); // This shows individual toasts
+        addItemToContext(newItem); 
         importedCount++;
       } else {
         skippedCount++;
@@ -224,6 +223,17 @@ export default function EditItemListPage() {
     });
   };
 
+  const handleDeleteItemConfirm = () => {
+    if (itemToDelete) {
+      deleteItemFromContext(itemToDelete.id);
+      toast({
+        title: "Item Deleted",
+        description: `Item "${itemToDelete.name}" has been deleted.`,
+      });
+      setItemToDelete(null);
+    }
+  };
+
   const validItemsForImportCount = itemsToPreview.filter(item => item.isValid).length;
   const itemsWithIssuesCount = itemsToPreview.length - validItemsForImportCount;
 
@@ -241,7 +251,7 @@ export default function EditItemListPage() {
                   Manage Items
                 </CardTitle>
                 <CardDescription>
-                  View, search, and manage your product inventory. Click the pencil icon to edit an item.
+                  View, search, and manage your product inventory. Click icons to edit or delete an item.
                 </CardDescription>
               </div>
               <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
@@ -296,23 +306,48 @@ export default function EditItemListPage() {
                 {filteredItems.map((item, index) => (
                   <li key={item.id}>
                     <div className="flex items-center justify-between p-4 bg-muted/20 rounded-lg hover:shadow-md transition-shadow">
-                      <div className="flex items-center space-x-4">
+                      <div className="flex items-center space-x-4 flex-grow min-w-0">
                         {item.imageUrl && (
                           <div className="relative h-16 w-16 rounded-md overflow-hidden shrink-0">
-                            <Image src={item.imageUrl} alt={item.name} fill className="object-cover" data-ai-hint="product item"/>
+                            <Image src={item.imageUrl} alt={item.name} fill className="object-cover" data-ai-hint="product item" sizes="64px"/>
                           </div>
                         )}
-                        <div>
-                          <h4 className="font-semibold text-lg">{item.name}</h4>
-                          <p className="text-sm text-muted-foreground font-code">{item.itemCode || 'N/A'}</p>
+                        <div className="flex-grow min-w-0">
+                          <h4 className="font-semibold text-lg truncate" title={item.name}>{item.name}</h4>
+                          <p className="text-sm text-muted-foreground font-code truncate">{item.itemCode || 'N/A'}</p>
                           <p className="text-md font-semibold text-primary">{formatCurrency(item.price)}</p>
                         </div>
                       </div>
-                      <Button variant="ghost" size="icon" asChild>
-                        <Link href={`/items/edit/${item.id}`} aria-label={`Edit ${item.name}`}>
-                          <Edit3 className="h-5 w-5 text-primary" />
-                        </Link>
-                      </Button>
+                      <div className="flex items-center space-x-2 shrink-0">
+                        <Button variant="ghost" size="icon" asChild>
+                          <Link href={`/items/edit/${item.id}`} aria-label={`Edit ${item.name}`}>
+                            <Edit3 className="h-5 w-5 text-primary" />
+                          </Link>
+                        </Button>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button variant="ghost" size="icon" onClick={() => setItemToDelete(item)} aria-label={`Delete ${item.name}`}>
+                              <Trash2 className="h-5 w-5 text-destructive" />
+                            </Button>
+                          </AlertDialogTrigger>
+                          {itemToDelete && itemToDelete.id === item.id && (
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  Are you sure you want to delete the item "<strong>{itemToDelete.name}</strong>"? This action cannot be undone.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel onClick={() => setItemToDelete(null)}>Cancel</AlertDialogCancel>
+                                <AlertDialogAction onClick={handleDeleteItemConfirm} className="bg-destructive hover:bg-destructive/90">
+                                  Delete
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          )}
+                        </AlertDialog>
+                      </div>
                     </div>
                     {index < filteredItems.length - 1 && <Separator className="my-3" />}
                   </li>
@@ -323,7 +358,13 @@ export default function EditItemListPage() {
         </Card>
       </main>
 
-      <Dialog open={isPreviewDialogOpen} onOpenChange={setIsPreviewDialogOpen}>
+      <Dialog open={isPreviewDialogOpen} onOpenChange={(isOpen) => {
+        setIsPreviewDialogOpen(isOpen);
+        if (!isOpen) { // Also reset if dialog is closed via X or overlay click
+          setItemsToPreview([]);
+          resetFileInput();
+        }
+      }}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle className="text-xl">Import Preview</DialogTitle>
@@ -398,7 +439,28 @@ export default function EditItemListPage() {
         </DialogContent>
       </Dialog>
 
+      {/* Global AlertDialog for item deletion confirmation */}
+      {itemToDelete && (
+        <AlertDialog open={!!itemToDelete} onOpenChange={(isOpen) => { if (!isOpen) setItemToDelete(null); }}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to delete the item "<strong>{itemToDelete.name}</strong>"? This action cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={() => setItemToDelete(null)}>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleDeleteItemConfirm} className="bg-destructive hover:bg-destructive/90">
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </div>
   );
 }
 
+
+    
