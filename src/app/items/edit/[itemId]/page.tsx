@@ -7,30 +7,40 @@ import { usePos } from '@/context/PosContext';
 import { useParams, useRouter } from 'next/navigation';
 import type { Item } from '@/types';
 import { useEffect, useState } from 'react';
-import { AlertTriangle, PackageSearch } from 'lucide-react';
+import { AlertTriangle, PackageSearch, Trash2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 
 export default function EditItemFormPage() {
   const router = useRouter();
   const params = useParams();
-  const { getItemById } = usePos();
+  const { getItemById, deleteItemFromContext } = usePos();
   const [item, setItem] = useState<Item | undefined | null>(undefined); // undefined: loading, null: not found
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
   const itemId = typeof params.itemId === 'string' ? params.itemId : undefined;
 
   useEffect(() => {
     if (itemId) {
       const foundItem = getItemById(itemId);
-      setItem(foundItem || null); // Set to null if not found after attempting to fetch
+      setItem(foundItem || null); 
     } else {
-      setItem(null); // No itemId, so definitely not found
+      setItem(null); 
     }
   }, [itemId, getItemById]);
 
   const handleFormSubmitSuccess = () => {
-    router.push('/items/edit'); // Navigate back to the list of items to edit
+    router.push('/items/edit'); 
+  };
+
+  const handleDeleteItem = () => {
+    if (item) {
+      deleteItemFromContext(item.id);
+      setIsDeleteDialogOpen(false);
+      router.push('/items/edit');
+    }
   };
 
   if (item === undefined) {
@@ -74,6 +84,30 @@ export default function EditItemFormPage() {
       <AppHeader />
       <main className="flex-grow container mx-auto px-4 py-8">
         <ItemForm initialData={item} onSubmitSuccess={handleFormSubmitSuccess} />
+        <div className="max-w-2xl mx-auto mt-6">
+          <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+            <AlertDialogTrigger asChild>
+              <Button variant="destructive" className="w-full" size="lg">
+                <Trash2 className="mr-2 h-5 w-5" />
+                Delete Item
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
+                <AlertDialogDescription>
+                  You are about to delete the item "<strong>{item.name}</strong>". This action cannot be undone. Are you sure?
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setIsDeleteDialogOpen(false)}>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleDeleteItem} className="bg-destructive hover:bg-destructive/90">
+                  Delete
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
       </main>
     </div>
   );

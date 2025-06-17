@@ -1,33 +1,11 @@
 
 "use client";
 
-import type { Item, Category, CartItem, Sale } from '@/types';
+import type { Item, Category, CartItem, Sale, PosContextType } from '@/types';
 import { MOCK_CATEGORIES, MOCK_ITEMS, MOCK_INITIAL_SALES_HISTORY } from '@/lib/mock-data';
 import React, { createContext, useContext, useState, ReactNode, useCallback, useMemo } from 'react';
 import { useToast } from "@/hooks/use-toast";
 import { v4 as uuidv4 } from 'uuid'; // For generating unique IDs
-
-interface PosContextType {
-  items: Item[];
-  categories: Category[];
-  cart: CartItem[];
-  salesHistory: Sale[];
-  historicalSalesDataString: string;
-  addItemToContext: (item: Item) => void;
-  editItemInContext: (item: Item) => void;
-  addCategoryToContext: (category: Category) => void;
-  deleteCategory: (categoryId: string) => void; // Added deleteCategory
-  addToCart: (item: Item, quantity: number) => void;
-  removeFromCart: (itemId: string) => void;
-  updateCartItemQuantity: (itemId: string, quantity: number) => void;
-  clearCart: () => void;
-  completeSale: () => string | null; // Returns sale ID or null
-  selectedCategory: string | null;
-  setSelectedCategory: (categoryId: string | null) => void;
-  hasActiveCategorySelection: boolean; 
-  formatCurrency: (amount: number) => string;
-  getItemById: (itemId: string) => Item | undefined;
-}
 
 const PosContext = createContext<PosContextType | undefined>(undefined);
 
@@ -36,7 +14,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const [categories, setCategories] = useState<Category[]>(MOCK_CATEGORIES);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [salesHistory, setSalesHistory] = useState<Sale[]>(MOCK_INITIAL_SALES_HISTORY);
-  const [selectedCategory, _setSelectedCategory] = useState<string | null>(null); 
+  const [selectedCategory, _setSelectedCategory] = useState<string | null>(null);
   const [hasActiveCategorySelection, setHasActiveCategorySelection] = useState<boolean>(false);
   const { toast } = useToast();
 
@@ -48,7 +26,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     const aiFriendlySales = salesHistory.map(sale => ({
       orderId: sale.id,
       items: sale.items.map(item => item.name),
-      date: new Date(sale.date).toISOString().split('T')[0], 
+      date: new Date(sale.date).toISOString().split('T')[0],
     }));
     return JSON.stringify(aiFriendlySales);
   }, [salesHistory]);
@@ -63,6 +41,13 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     toast({ title: "Item Updated", description: `${updatedItem.name} has been updated.` });
   }, [toast]);
 
+  const deleteItemFromContext = useCallback((itemId: string) => {
+    const itemToDelete = items.find(i => i.id === itemId);
+    setItems(prevItems => prevItems.filter(item => item.id !== itemId));
+    setCart(prevCart => prevCart.filter(cartItem => cartItem.id !== itemId)); // Also remove from cart
+    toast({ title: "Item Deleted", description: `${itemToDelete ? itemToDelete.name : 'Item'} has been removed.` });
+  }, [toast, items]);
+
   const addCategoryToContext = useCallback((category: Category) => {
     setCategories(prevCategories => [...prevCategories, { ...category, id: category.id || uuidv4() }]);
     toast({ title: "Success", description: `Category ${category.name} added.` });
@@ -75,10 +60,9 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
     setCategories(prevCategories => prevCategories.filter(cat => cat.id !== categoryId));
-    // If the deleted category was selected, reset selection
     if (selectedCategory === categoryId) {
         _setSelectedCategory(null);
-        setHasActiveCategorySelection(false); // Reset active selection too
+        setHasActiveCategorySelection(false);
     }
     toast({ title: "Category Deleted", description: `Category "${categoryToDelete.name}" has been deleted.` });
   }, [toast, categories, selectedCategory]);
@@ -148,7 +132,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
   const setSelectedCategory = useCallback((categoryId: string | null) => {
     _setSelectedCategory(categoryId);
-    setHasActiveCategorySelection(true); 
+    setHasActiveCategorySelection(true);
   }, []);
 
 
@@ -162,8 +146,9 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         historicalSalesDataString,
         addItemToContext,
         editItemInContext,
+        deleteItemFromContext,
         addCategoryToContext,
-        deleteCategory, // Expose deleteCategory
+        deleteCategory,
         addToCart,
         removeFromCart,
         updateCartItemQuantity,
@@ -188,4 +173,3 @@ export const usePos = (): PosContextType => {
   }
   return context;
 };
-

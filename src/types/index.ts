@@ -1,3 +1,4 @@
+
 import type { LucideIcon } from 'lucide-react';
 
 export interface Item {
@@ -25,4 +26,27 @@ export interface Sale {
   items: CartItem[];
   totalAmount: number;
   date: string; // ISO string date
+}
+
+export interface PosContextType {
+  items: Item[];
+  categories: Category[];
+  cart: CartItem[];
+  salesHistory: Sale[];
+  historicalSalesDataString: string;
+  addItemToContext: (item: Item) => void;
+  editItemInContext: (item: Item) => void;
+  deleteItemFromContext: (itemId: string) => void; // Added deleteItemFromContext
+  addCategoryToContext: (category: Category) => void;
+  deleteCategory: (categoryId: string) => void;
+  addToCart: (item: Item, quantity: number) => void;
+  removeFromCart: (itemId: string) => void;
+  updateCartItemQuantity: (itemId: string, quantity: number) => void;
+  clearCart: () => void;
+  completeSale: () => string | null;
+  selectedCategory: string | null;
+  setSelectedCategory: (categoryId: string | null) => void;
+  hasActiveCategorySelection: boolean;
+  formatCurrency: (amount: number) => string;
+  getItemById: (itemId: string) => Item | undefined;
 }
