@@ -4,11 +4,11 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { usePos } from '@/context/PosContext';
-import { Home, PackagePlus, Edit3, BarChart3, Trash2, ShoppingCart, Tags } from 'lucide-react';
+import { Home, PackagePlus, Edit3, BarChart3, ShoppingCart, Tags } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 
 export function AppHeader() {
-  const { clearCart, cart } = usePos();
+  const { cart } = usePos(); // Removed clearCart from here
   const pathname = usePathname();
 
   const cartItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -36,12 +36,7 @@ export function AppHeader() {
                </Link>
              </Button>
           ))}
-          {pathname === '/' && (
-            <Button variant="destructive" size="sm" onClick={clearCart} aria-label="Clear current sale">
-              <Trash2 className="mr-2 h-4 w-4" />
-              Clear Sale
-            </Button>
-          )}
+           {/* Clear Sale button removed from here */}
            {pathname !== '/payment' && (
             <Button variant="ghost" size="sm" asChild className="relative">
               <Link href="/payment">

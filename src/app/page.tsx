@@ -5,7 +5,6 @@ import { AppHeader } from '@/components/pos/AppHeader';
 import { CategorySelector } from '@/components/pos/CategorySelector';
 import { ItemDisplay } from '@/components/pos/ItemDisplay';
 import { Cart } from '@/components/pos/Cart';
-// import { SalesRecommendations } from '@/components/pos/SalesRecommendations'; // Removed import
 import { Separator } from '@/components/ui/separator';
 
 export default function PosPage() {
@@ -23,7 +22,7 @@ export default function PosPage() {
 
           {/* Right Column: Categories and Items */}
           <div className="lg:col-span-2 flex flex-col md:flex-row gap-6 h-full overflow-hidden">
-            <div className="w-full md:w-1/4 flex-shrink-0">
+            <div className="w-full md:w-1/4 flex-shrink-0 h-full"> {/* Added h-full for CategorySelector parent */}
               <CategorySelector />
             </div>
             <Separator orientation="vertical" className="hidden md:block mx-0" />
