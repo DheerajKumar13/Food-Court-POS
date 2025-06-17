@@ -16,6 +16,7 @@ interface PosContextType {
   addItemToContext: (item: Item) => void;
   editItemInContext: (item: Item) => void;
   addCategoryToContext: (category: Category) => void;
+  deleteCategory: (categoryId: string) => void; // Added deleteCategory
   addToCart: (item: Item, quantity: number) => void;
   removeFromCart: (itemId: string) => void;
   updateCartItemQuantity: (itemId: string, quantity: number) => void;
@@ -23,7 +24,7 @@ interface PosContextType {
   completeSale: () => string | null; // Returns sale ID or null
   selectedCategory: string | null;
   setSelectedCategory: (categoryId: string | null) => void;
-  hasActiveCategorySelection: boolean; // New state
+  hasActiveCategorySelection: boolean; 
   formatCurrency: (amount: number) => string;
   getItemById: (itemId: string) => Item | undefined;
 }
@@ -35,8 +36,8 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const [categories, setCategories] = useState<Category[]>(MOCK_CATEGORIES);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [salesHistory, setSalesHistory] = useState<Sale[]>(MOCK_INITIAL_SALES_HISTORY);
-  const [selectedCategory, _setSelectedCategory] = useState<string | null>(null); // Initialize to null
-  const [hasActiveCategorySelection, setHasActiveCategorySelection] = useState<boolean>(false); // New state
+  const [selectedCategory, _setSelectedCategory] = useState<string | null>(null); 
+  const [hasActiveCategorySelection, setHasActiveCategorySelection] = useState<boolean>(false);
   const { toast } = useToast();
 
   const formatCurrency = (amount: number) => {
@@ -47,7 +48,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     const aiFriendlySales = salesHistory.map(sale => ({
       orderId: sale.id,
       items: sale.items.map(item => item.name),
-      date: new Date(sale.date).toISOString().split('T')[0], // YYYY-MM-DD
+      date: new Date(sale.date).toISOString().split('T')[0], 
     }));
     return JSON.stringify(aiFriendlySales);
   }, [salesHistory]);
@@ -66,6 +67,21 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     setCategories(prevCategories => [...prevCategories, { ...category, id: category.id || uuidv4() }]);
     toast({ title: "Success", description: `Category ${category.name} added.` });
   }, [toast]);
+
+  const deleteCategory = useCallback((categoryId: string) => {
+    const categoryToDelete = categories.find(cat => cat.id === categoryId);
+    if (!categoryToDelete) {
+      toast({ variant: "destructive", title: "Error", description: "Category not found." });
+      return;
+    }
+    setCategories(prevCategories => prevCategories.filter(cat => cat.id !== categoryId));
+    // If the deleted category was selected, reset selection
+    if (selectedCategory === categoryId) {
+        _setSelectedCategory(null);
+        setHasActiveCategorySelection(false); // Reset active selection too
+    }
+    toast({ title: "Category Deleted", description: `Category "${categoryToDelete.name}" has been deleted.` });
+  }, [toast, categories, selectedCategory]);
 
   const addToCart = useCallback((item: Item, quantity: number) => {
     if (quantity <= 0) {
@@ -132,7 +148,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
   const setSelectedCategory = useCallback((categoryId: string | null) => {
     _setSelectedCategory(categoryId);
-    setHasActiveCategorySelection(true); // Set to true when a category is selected
+    setHasActiveCategorySelection(true); 
   }, []);
 
 
@@ -147,6 +163,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         addItemToContext,
         editItemInContext,
         addCategoryToContext,
+        deleteCategory, // Expose deleteCategory
         addToCart,
         removeFromCart,
         updateCartItemQuantity,
@@ -154,7 +171,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         completeSale,
         selectedCategory,
         setSelectedCategory,
-        hasActiveCategorySelection, // Expose new state
+        hasActiveCategorySelection,
         formatCurrency,
         getItemById,
       }}
@@ -171,3 +188,4 @@ export const usePos = (): PosContextType => {
   }
   return context;
 };
+
