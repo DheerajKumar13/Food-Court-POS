@@ -10,7 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { usePos } from '@/context/PosContext';
 import { Edit3, HardHat, PackageSearch, PlusCircle, List, Search as SearchIcon, UploadCloud, FileSpreadsheet, AlertTriangle, CheckCircle, XCircle, Trash2, CheckSquare, XSquare } from 'lucide-react';
 import Link from 'next/link';
-import Image from 'next/image';
+// Image component is no longer needed here for the list
 import { Separator } from '@/components/ui/separator';
 import Papa from 'papaparse';
 import { useToast } from "@/hooks/use-toast";
@@ -416,11 +416,7 @@ export default function EditItemListPage() {
                           />
                         )}
                         <div className="flex items-center space-x-4 flex-grow min-w-0">
-                          {item.imageUrl && (
-                            <div className="relative h-16 w-16 rounded-md overflow-hidden shrink-0">
-                              <Image src={item.imageUrl} alt={item.name} fill className="object-cover" data-ai-hint="product item" sizes="64px"/>
-                            </div>
-                          )}
+                          {/* Image section removed */}
                           <div className="flex-grow min-w-0">
                             <h4 className="font-semibold text-lg truncate" title={item.name}>{item.name}</h4>
                             <p className="text-sm text-muted-foreground font-code truncate">{item.itemCode || 'N/A'}</p>

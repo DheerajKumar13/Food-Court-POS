@@ -2,12 +2,13 @@
 "use client";
 
 import { usePos } from '@/context/PosContext';
-import { ItemCard } from './ItemCard';
+// ItemCard is no longer used here, replaced by inline list item structure
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import { Inbox, Tag } from 'lucide-react'; // Added Tag icon
+import { Button } from '@/components/ui/button';
+import { PlusCircle, Inbox, Tag, DollarSign } from 'lucide-react';
 
 export function ItemDisplay() {
-  const { items, selectedCategory, hasActiveCategorySelection } = usePos();
+  const { items, selectedCategory, hasActiveCategorySelection, addToCart, formatCurrency } = usePos();
 
   if (!hasActiveCategorySelection) {
     return (
@@ -35,9 +36,30 @@ export function ItemDisplay() {
 
   return (
     <ScrollArea className="h-[calc(100vh-150px)] p-1"> {/* Adjusted height for header */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 p-4">
+      <div className="space-y-3 p-4">
         {filteredItems.map((item) => (
-          <ItemCard key={item.id} item={item} />
+          <div 
+            key={item.id} 
+            className="flex items-center justify-between p-4 bg-card rounded-lg shadow-sm hover:shadow-md transition-shadow"
+          >
+            <div className="flex-grow min-w-0">
+              <p className="font-semibold text-card-foreground truncate" title={item.name}>{item.name}</p>
+              <p className="text-sm text-primary flex items-center">
+                <DollarSign className="h-4 w-4 mr-1 opacity-80" />
+                {formatCurrency(item.price)}
+              </p>
+            </div>
+            <Button 
+              size="sm" 
+              variant="outline" 
+              onClick={() => addToCart(item, 1)} 
+              className="ml-4 shrink-0"
+              aria-label={`Add ${item.name} to cart`}
+            >
+              <PlusCircle className="h-4 w-4 mr-2" />
+              Add
+            </Button>
+          </div>
         ))}
       </div>
       <ScrollBar orientation="vertical" />
