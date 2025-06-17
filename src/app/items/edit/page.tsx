@@ -1,3 +1,4 @@
+
 "use client";
 
 import { AppHeader } from '@/components/pos/AppHeader';
@@ -11,10 +12,6 @@ import Image from 'next/image';
 export default function EditItemListPage() {
   const { items, formatCurrency } = usePos();
 
-  // In a real app, clicking an item would navigate to a form pre-filled with its data:
-  // e.g., router.push(`/items/${item.id}/edit-form`) if such a route existed.
-  // For this placeholder, we'll just list them.
-
   return (
     <div className="flex flex-col min-h-screen">
       <AppHeader />
@@ -27,7 +24,7 @@ export default function EditItemListPage() {
                 Manage Items
               </CardTitle>
               <CardDescription>
-                View and manage your product inventory. Click an item to edit (placeholder).
+                View and manage your product inventory. Click an item to edit.
               </CardDescription>
             </div>
              <Button asChild>
@@ -62,10 +59,11 @@ export default function EditItemListPage() {
                       <p className="text-xl font-semibold text-primary mt-2">{formatCurrency(item.price)}</p>
                     </CardContent>
                     <CardFooter>
-                       {/* Placeholder: In a real app, this button would link to an edit form for this specific item */}
-                      <Button variant="outline" className="w-full" onClick={() => alert(`Editing "${item.name}" (placeholder). A form would open here.`)}>
-                        <Edit3 className="mr-2 h-4 w-4" />
-                        Edit Item (Placeholder)
+                      <Button variant="outline" className="w-full" asChild>
+                        <Link href={`/items/edit/${item.id}`}>
+                          <Edit3 className="mr-2 h-4 w-4" />
+                          Edit Item
+                        </Link>
                       </Button>
                     </CardFooter>
                   </Card>

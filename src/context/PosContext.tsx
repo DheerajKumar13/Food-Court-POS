@@ -1,3 +1,4 @@
+
 "use client";
 
 import type { Item, Category, CartItem, Sale } from '@/types';
@@ -13,6 +14,7 @@ interface PosContextType {
   salesHistory: Sale[];
   historicalSalesDataString: string;
   addItemToContext: (item: Item) => void;
+  editItemInContext: (item: Item) => void;
   addCategoryToContext: (category: Category) => void;
   addToCart: (item: Item, quantity: number) => void;
   removeFromCart: (itemId: string) => void;
@@ -22,6 +24,7 @@ interface PosContextType {
   selectedCategory: string | null;
   setSelectedCategory: (categoryId: string | null) => void;
   formatCurrency: (amount: number) => string;
+  getItemById: (itemId: string) => Item | undefined;
 }
 
 const PosContext = createContext<PosContextType | undefined>(undefined);
@@ -50,6 +53,11 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const addItemToContext = useCallback((item: Item) => {
     setItems(prevItems => [...prevItems, { ...item, id: item.id || uuidv4() }]);
     toast({ title: "Success", description: `${item.name} added to products.` });
+  }, [toast]);
+
+  const editItemInContext = useCallback((updatedItem: Item) => {
+    setItems(prevItems => prevItems.map(item => item.id === updatedItem.id ? updatedItem : item));
+    toast({ title: "Item Updated", description: `${updatedItem.name} has been updated.` });
   }, [toast]);
 
   const addCategoryToContext = useCallback((category: Category) => {
@@ -116,6 +124,10 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     return newSale.id;
   }, [cart, clearCart, toast, formatCurrency]);
 
+  const getItemById = useCallback((itemId: string): Item | undefined => {
+    return items.find(item => item.id === itemId);
+  }, [items]);
+
 
   return (
     <PosContext.Provider
@@ -126,6 +138,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         salesHistory,
         historicalSalesDataString,
         addItemToContext,
+        editItemInContext,
         addCategoryToContext,
         addToCart,
         removeFromCart,
@@ -135,6 +148,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         selectedCategory,
         setSelectedCategory,
         formatCurrency,
+        getItemById,
       }}
     >
       {children}

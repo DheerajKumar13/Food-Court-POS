@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useForm } from 'react-hook-form';
@@ -12,8 +13,9 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { usePos } from '@/context/PosContext';
 import type { Item } from '@/types';
 import { useRouter } from 'next/navigation';
-import { PackagePlus, Save } from 'lucide-react';
+import { PackagePlus, Save, Edit } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
+import { useToast } from "@/hooks/use-toast";
 
 const itemSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters." }),
@@ -27,47 +29,56 @@ const itemSchema = z.object({
 type ItemFormData = z.infer<typeof itemSchema>;
 
 interface ItemFormProps {
-  initialData?: Item; // For editing
+  initialData?: Item;
   onSubmitSuccess?: () => void;
 }
 
 export function ItemForm({ initialData, onSubmitSuccess }: ItemFormProps) {
-  const { categories, addItemToContext } = usePos(); // Assuming editItemInContext will be added for editing
+  const { categories, addItemToContext, editItemInContext } = usePos();
   const router = useRouter();
+  const { toast } = useToast();
 
   const form = useForm<ItemFormData>({
     resolver: zodResolver(itemSchema),
     defaultValues: initialData ? {
       ...initialData,
-      price: initialData.price.toString() // Price needs to be string for form input then coerced
+      price: initialData.price, // Zod coerces to number, so keep as number if initialData
+      imageUrl: initialData.imageUrl || '',
+      itemCode: initialData.itemCode || '',
     } : {
       name: '',
       description: '',
       category: '',
-      price: '',
+      price: 0,
       imageUrl: '',
       itemCode: `ITEM-${uuidv4().substring(0,4).toUpperCase()}`
     },
   });
+  
+  React.useEffect(() => {
+    if (initialData) {
+      form.reset({
+        ...initialData,
+        price: initialData.price,
+        imageUrl: initialData.imageUrl || '',
+        itemCode: initialData.itemCode || '',
+      });
+    }
+  }, [initialData, form]);
 
   const onSubmit = (data: ItemFormData) => {
     const itemData: Item = {
-      id: initialData?.id || uuidv4(), // Use existing ID if editing, else generate new
+      id: initialData?.id || uuidv4(),
       name: data.name,
       description: data.description,
       category: data.category,
-      price: Number(data.price), // Ensure price is number
+      price: data.price, // Zod schema ensures this is a number
       imageUrl: data.imageUrl,
       itemCode: data.itemCode,
     };
 
-    // For now, only addItemToContext is implemented. Edit would need a separate function.
     if (initialData) {
-      // Placeholder for edit logic:
-      // editItemInContext(itemData); 
-      // For now, let's just log it and redirect or call onSubmitSuccess
-      console.log("Editing item (placeholder):", itemData);
-      alert("Edit functionality is a placeholder. Item logged to console.");
+      editItemInContext(itemData);
     } else {
       addItemToContext(itemData);
     }
@@ -75,16 +86,17 @@ export function ItemForm({ initialData, onSubmitSuccess }: ItemFormProps) {
     if (onSubmitSuccess) {
       onSubmitSuccess();
     } else {
-      router.push('/'); // Default redirect to home
+      // Navigate to a more relevant page, like the item list or home
+      router.push(initialData ? '/items/edit' : '/');
     }
-    form.reset();
+    // form.reset(); // Resetting might not be desired if staying on the page for further edits or if redirecting
   };
 
   return (
     <Card className="max-w-2xl mx-auto shadow-xl">
       <CardHeader>
         <CardTitle className="text-2xl font-headline text-primary flex items-center">
-          <PackagePlus className="mr-2 h-6 w-6" />
+          {initialData ? <Edit className="mr-2 h-6 w-6" /> : <PackagePlus className="mr-2 h-6 w-6" />}
           {initialData ? 'Edit Item' : 'Create New Item'}
         </CardTitle>
         <CardDescription>
@@ -166,7 +178,7 @@ export function ItemForm({ initialData, onSubmitSuccess }: ItemFormProps) {
                 <FormItem>
                   <FormLabel>Image URL (Optional)</FormLabel>
                   <FormControl>
-                    <Input placeholder="https://example.com/image.png" {...field} />
+                    <Input placeholder="https://placehold.co/300x200.png" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

@@ -1,0 +1,80 @@
+
+"use client";
+
+import { AppHeader } from '@/components/pos/AppHeader';
+import { ItemForm } from '@/components/pos/ItemForm';
+import { usePos } from '@/context/PosContext';
+import { useParams, useRouter } from 'next/navigation';
+import type { Item } from '@/types';
+import { useEffect, useState } from 'react';
+import { AlertTriangle, PackageSearch } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import Link from 'next/link';
+
+export default function EditItemFormPage() {
+  const router = useRouter();
+  const params = useParams();
+  const { getItemById } = usePos();
+  const [item, setItem] = useState<Item | undefined | null>(undefined); // undefined: loading, null: not found
+
+  const itemId = typeof params.itemId === 'string' ? params.itemId : undefined;
+
+  useEffect(() => {
+    if (itemId) {
+      const foundItem = getItemById(itemId);
+      setItem(foundItem || null); // Set to null if not found after attempting to fetch
+    } else {
+      setItem(null); // No itemId, so definitely not found
+    }
+  }, [itemId, getItemById]);
+
+  const handleFormSubmitSuccess = () => {
+    router.push('/items/edit'); // Navigate back to the list of items to edit
+  };
+
+  if (item === undefined) {
+    return (
+      <div className="flex flex-col min-h-screen">
+        <AppHeader />
+        <main className="flex-grow container mx-auto px-4 py-8 flex items-center justify-center">
+          <PackageSearch className="h-12 w-12 animate-spin text-primary" />
+          <p className="ml-4 text-lg text-muted-foreground">Loading item details...</p>
+        </main>
+      </div>
+    );
+  }
+
+  if (item === null) {
+    return (
+      <div className="flex flex-col min-h-screen">
+        <AppHeader />
+        <main className="flex-grow container mx-auto px-4 py-8">
+          <Card className="max-w-lg mx-auto shadow-xl border-destructive">
+            <CardHeader>
+              <CardTitle className="text-2xl font-headline text-destructive flex items-center">
+                <AlertTriangle className="mr-2 h-6 w-6" />
+                Item Not Found
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="text-center">
+              <p className="mb-4">The item you are trying to edit could not be found.</p>
+              <Button asChild variant="outline">
+                <Link href="/items/edit">Back to Item List</Link>
+              </Button>
+            </CardContent>
+          </Card>
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col min-h-screen">
+      <AppHeader />
+      <main className="flex-grow container mx-auto px-4 py-8">
+        <ItemForm initialData={item} onSubmitSuccess={handleFormSubmitSuccess} />
+      </main>
+    </div>
+  );
+}
