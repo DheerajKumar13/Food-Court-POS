@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect } from 'react'; // Added useEffect import
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -32,9 +32,11 @@ type ItemFormData = z.infer<typeof itemSchema>;
 interface ItemFormProps {
   initialData?: Item;
   onSubmitSuccess?: () => void;
+  formId?: string;
+  showSubmitButton?: boolean;
 }
 
-export function ItemForm({ initialData, onSubmitSuccess }: ItemFormProps) {
+export function ItemForm({ initialData, onSubmitSuccess, formId, showSubmitButton = true }: ItemFormProps) {
   const { categories, addItemToContext, editItemInContext } = usePos();
   const router = useRouter();
   const { toast } = useToast();
@@ -43,7 +45,7 @@ export function ItemForm({ initialData, onSubmitSuccess }: ItemFormProps) {
     resolver: zodResolver(itemSchema),
     defaultValues: initialData ? {
       ...initialData,
-      price: initialData.price, // Zod coerces to number, so keep as number if initialData
+      price: initialData.price,
       imageUrl: initialData.imageUrl || '',
       itemCode: initialData.itemCode || '',
     } : {
@@ -56,7 +58,7 @@ export function ItemForm({ initialData, onSubmitSuccess }: ItemFormProps) {
     },
   });
   
-  useEffect(() => { // Changed React.useEffect to useEffect
+  useEffect(() => {
     if (initialData) {
       form.reset({
         ...initialData,
@@ -73,7 +75,7 @@ export function ItemForm({ initialData, onSubmitSuccess }: ItemFormProps) {
       name: data.name,
       description: data.description,
       category: data.category,
-      price: data.price, // Zod schema ensures this is a number
+      price: data.price,
       imageUrl: data.imageUrl,
       itemCode: data.itemCode,
     };
@@ -87,10 +89,8 @@ export function ItemForm({ initialData, onSubmitSuccess }: ItemFormProps) {
     if (onSubmitSuccess) {
       onSubmitSuccess();
     } else {
-      // Navigate to a more relevant page, like the item list or home
       router.push(initialData ? '/items/edit' : '/');
     }
-    // form.reset(); // Resetting might not be desired if staying on the page for further edits or if redirecting
   };
 
   return (
@@ -106,7 +106,7 @@ export function ItemForm({ initialData, onSubmitSuccess }: ItemFormProps) {
       </CardHeader>
       <CardContent>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <form id={formId} onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             <FormField
               control={form.control}
               name="name"
@@ -198,10 +198,12 @@ export function ItemForm({ initialData, onSubmitSuccess }: ItemFormProps) {
                 </FormItem>
               )}
             />
-            <Button type="submit" className="w-full" size="lg">
-              <Save className="mr-2 h-5 w-5" />
-              {initialData ? 'Save Changes' : 'Create Item'}
-            </Button>
+            {showSubmitButton && (
+              <Button type="submit" className="w-full" size="lg">
+                <Save className="mr-2 h-5 w-5" />
+                {initialData ? 'Save Changes' : 'Create Item'}
+              </Button>
+            )}
           </form>
         </Form>
       </CardContent>

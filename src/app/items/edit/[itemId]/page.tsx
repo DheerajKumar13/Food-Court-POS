@@ -7,7 +7,7 @@ import { usePos } from '@/context/PosContext';
 import { useParams, useRouter } from 'next/navigation';
 import type { Item } from '@/types';
 import { useEffect, useState } from 'react';
-import { AlertTriangle, PackageSearch, Trash2 } from 'lucide-react';
+import { AlertTriangle, PackageSearch, Trash2, Save } from 'lucide-react'; // Added Save icon
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -21,6 +21,7 @@ export default function EditItemFormPage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
   const itemId = typeof params.itemId === 'string' ? params.itemId : undefined;
+  const itemFormId = "edit-item-form"; // Unique ID for the form
 
   useEffect(() => {
     if (itemId) {
@@ -83,11 +84,25 @@ export default function EditItemFormPage() {
     <div className="flex flex-col min-h-screen">
       <AppHeader />
       <main className="flex-grow container mx-auto px-4 py-8">
-        <ItemForm initialData={item} onSubmitSuccess={handleFormSubmitSuccess} />
-        <div className="max-w-2xl mx-auto mt-6">
+        <ItemForm 
+          initialData={item} 
+          onSubmitSuccess={handleFormSubmitSuccess} 
+          showSubmitButton={false} // Disable internal submit button
+          formId={itemFormId}      // Pass form ID
+        />
+        <div className="max-w-2xl mx-auto mt-6 flex items-center space-x-4">
+          <Button 
+            type="submit" 
+            form={itemFormId} // Connects to the form inside ItemForm
+            size="lg" 
+            className="flex-1" // Save button takes more space
+          >
+            <Save className="mr-2 h-5 w-5" />
+            Save Changes
+          </Button>
           <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
             <AlertDialogTrigger asChild>
-              <Button variant="destructive" className="w-full" size="lg">
+              <Button variant="destructive" size="lg" className="w-auto"> {/* Delete button takes its content width */}
                 <Trash2 className="mr-2 h-5 w-5" />
                 Delete Item
               </Button>
