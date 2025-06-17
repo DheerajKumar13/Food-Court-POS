@@ -23,6 +23,7 @@ interface PosContextType {
   completeSale: () => string | null; // Returns sale ID or null
   selectedCategory: string | null;
   setSelectedCategory: (categoryId: string | null) => void;
+  hasActiveCategorySelection: boolean; // New state
   formatCurrency: (amount: number) => string;
   getItemById: (itemId: string) => Item | undefined;
 }
@@ -34,7 +35,8 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const [categories, setCategories] = useState<Category[]>(MOCK_CATEGORIES);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [salesHistory, setSalesHistory] = useState<Sale[]>(MOCK_INITIAL_SALES_HISTORY);
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(MOCK_CATEGORIES[0]?.id || null);
+  const [selectedCategory, _setSelectedCategory] = useState<string | null>(null); // Initialize to null
+  const [hasActiveCategorySelection, setHasActiveCategorySelection] = useState<boolean>(false); // New state
   const { toast } = useToast();
 
   const formatCurrency = (amount: number) => {
@@ -128,6 +130,11 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     return items.find(item => item.id === itemId);
   }, [items]);
 
+  const setSelectedCategory = useCallback((categoryId: string | null) => {
+    _setSelectedCategory(categoryId);
+    setHasActiveCategorySelection(true); // Set to true when a category is selected
+  }, []);
+
 
   return (
     <PosContext.Provider
@@ -147,6 +154,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         completeSale,
         selectedCategory,
         setSelectedCategory,
+        hasActiveCategorySelection, // Expose new state
         formatCurrency,
         getItemById,
       }}
