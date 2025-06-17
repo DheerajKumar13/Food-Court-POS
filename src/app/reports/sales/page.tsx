@@ -79,28 +79,64 @@ export default function SalesReportPage() {
 
 
   const handleExportToCSV = () => {
-    if (filteredSales.length === 0) {
+    if (filteredSales.length === 0 && categoryPerformance.length === 0) {
       alert("No data to export for the selected period.");
       return;
     }
 
-    const headers = ["Sale ID", "Date", "Time", "Total Items Sold", "Total Amount (INR)"];
-    const csvRows = [
-      headers.join(','),
-      ...filteredSales.map(sale => {
+    const csvRows: string[] = ['"Sales Report"'];
+
+    if (startDate || endDate) {
+      let period = "Report Period: ";
+      if (startDate) period += `From ${format(startDate, 'yyyy-MM-dd')}`;
+      if (startDate && endDate) period += " ";
+      if (endDate) period += `To ${format(endDate, 'yyyy-MM-dd')}`;
+      csvRows.push(`"${period}"`);
+    }
+    csvRows.push(''); // Empty line
+
+    // Sales History
+    csvRows.push('"Sales History"');
+    const salesHeaders = ["Sale ID", "Date", "Time", "Total Items Sold", "Total Amount (INR)"];
+    csvRows.push(salesHeaders.join(','));
+
+    if (filteredSales.length > 0) {
+      filteredSales.forEach(sale => {
         const saleDate = new Date(sale.date);
         const formattedDate = format(saleDate, 'yyyy-MM-dd');
         const formattedTime = format(saleDate, 'HH:mm:ss');
         const totalItemsQuantity = sale.items.reduce((sum, item) => sum + item.quantity, 0);
-        return [
+        csvRows.push([
           `"${sale.id.replace(/"/g, '""')}"`, 
           formattedDate,
           formattedTime,
           totalItemsQuantity,
           sale.totalAmount.toFixed(2)
-        ].join(',');
-      })
-    ];
+        ].join(','));
+      });
+    } else {
+      csvRows.push('"No sales data for this period."');
+    }
+    csvRows.push(''); // Empty line
+    csvRows.push(''); // Empty line
+
+    // Category Performance
+    csvRows.push('"Category Performance"');
+    const categoryHeaders = ["Rank", "Category", "Items Sold", "Total Revenue (INR)"];
+    csvRows.push(categoryHeaders.join(','));
+
+    if (categoryPerformance.length > 0) {
+      categoryPerformance.forEach((catPerf, index) => {
+        csvRows.push([
+          index + 1,
+          `"${catPerf.name.replace(/"/g, '""')}"`,
+          catPerf.itemCount,
+          catPerf.totalAmount.toFixed(2)
+        ].join(','));
+      });
+    } else {
+      csvRows.push('"No category performance data for this period."');
+    }
 
     const csvString = csvRows.join('\n');
     const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
@@ -131,6 +167,8 @@ export default function SalesReportPage() {
   };
   
   const hasActiveFilters = startDate || endDate;
+  const noDataToExport = filteredSales.length === 0 && categoryPerformance.length === 0;
+
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -148,7 +186,7 @@ export default function SalesReportPage() {
                   Overview of completed sales transactions. {hasActiveFilters ? "Filters are active." : ""}
                 </CardDescription>
               </div>
-              <Button onClick={handleExportToCSV} variant="outline" size="sm" disabled={filteredSales.length === 0}>
+              <Button onClick={handleExportToCSV} variant="outline" size="sm" disabled={noDataToExport}>
                 <Download className="mr-2 h-4 w-4" />
                 Download CSV
               </Button>
@@ -294,6 +332,12 @@ export default function SalesReportPage() {
                 <p className="text-lg font-semibold">No sales match your filters.</p>
                 <p>Try adjusting or clearing the date range.</p>
               </div>
+            ) : filteredSales.length === 0 && !hasActiveFilters && salesHistory.length > 0 ? (
+              <div className="text-center py-10 text-muted-foreground">
+                <FileText className="mx-auto h-12 w-12 mb-4" />
+                <p className="text-lg font-semibold">No sales in the default view.</p>
+                <p>This usually means all sales are outside the default un-filtered view, or data is structured in a way that initial display is empty. Check filters or data.</p>
+              </div>
             ) : (
               <ScrollArea className="h-[400px] border rounded-md">
                 <Table>
@@ -328,4 +372,3 @@ export default function SalesReportPage() {
     </div>
   );
 }
-
