@@ -1,6 +1,7 @@
 
 "use client";
 
+import { useEffect } from 'react'; // Added useEffect import
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -55,7 +56,7 @@ export function ItemForm({ initialData, onSubmitSuccess }: ItemFormProps) {
     },
   });
   
-  React.useEffect(() => {
+  useEffect(() => { // Changed React.useEffect to useEffect
     if (initialData) {
       form.reset({
         ...initialData,
