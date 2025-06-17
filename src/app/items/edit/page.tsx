@@ -7,20 +7,43 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { usePos } from '@/context/PosContext';
-import { Edit3, HardHat, PackageSearch, PlusCircle, List, Search as SearchIcon, UploadCloud, FileSpreadsheet } from 'lucide-react';
+import { Edit3, HardHat, PackageSearch, PlusCircle, List, Search as SearchIcon, UploadCloud, FileSpreadsheet, AlertTriangle, CheckCircle, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Separator } from '@/components/ui/separator';
 import Papa from 'papaparse';
 import { useToast } from "@/hooks/use-toast";
-import type { Item } from '@/types';
+import type { Item, Category } from '@/types';
 import { v4 as uuidv4 } from 'uuid';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+
+
+interface PreviewItem {
+  id: string; // Temp ID for react key
+  name: string;
+  categoryId: string;
+  categoryName?: string;
+  price: string; // from CSV
+  itemCode?: string;
+  // Validation state
+  isValid: boolean;
+  parsedPrice?: number;
+  validationMessages: string[];
+  originalRowData: any;
+}
+
 
 export default function EditItemListPage() {
   const { items, formatCurrency, categories, addItemToContext } = usePos();
   const [searchTerm, setSearchTerm] = useState('');
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [itemsToPreview, setItemsToPreview] = useState<PreviewItem[]>([]);
+  const [isPreviewDialogOpen, setIsPreviewDialogOpen] = useState(false);
 
   const filteredItems = items.filter(item =>
     item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -29,9 +52,9 @@ export default function EditItemListPage() {
 
   const handleDownloadSampleTemplate = () => {
     const csvHeader = "name,category_id,price,item_code\n";
-    const csvExample1 = `"Super Laptop Pro","cat1",1299.99,"ELEC-LP-001"\n`;
-    const csvExample2 = `"Organic Cotton T-Shirt","cat2",24.99,"APRL-TS-001"\n`;
-    const comments = `# Item Import Template\n# Required columns: name, category_id, price. item_code is optional.\n# Ensure category_id matches an existing Category ID in your system (e.g., ${categories.length > 0 ? categories[0].id : 'cat1'}).\n# Price should be a number.\n# Example:\n`;
+    const csvExample1 = `"Super Laptop Pro","${categories.length > 0 ? categories[0].id : 'cat1'}",1299.99,"ELEC-LP-001"\n`;
+    const csvExample2 = `"Organic Cotton T-Shirt","${categories.length > 1 ? categories[1].id : 'cat2'}",24.99,"APRL-TS-001"\n`;
+    const comments = `# Item Import Template\n# Required columns: name, category_id, price. item_code is optional.\n# Ensure category_id matches an existing Category ID in your system (e.g., ${categories.map(c => c.id).join(' or ')}).\n# Price should be a number.\n# Example:\n`;
     
     const csvContent = comments + csvHeader + csvExample1 + csvExample2;
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -52,9 +75,16 @@ export default function EditItemListPage() {
     fileInputRef.current?.click();
   };
 
+  const resetFileInput = () => {
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
   const handleFileSelected = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) {
+      resetFileInput();
       return;
     }
 
@@ -62,76 +92,70 @@ export default function EditItemListPage() {
       header: true,
       skipEmptyLines: true,
       complete: (results) => {
-        let importedCount = 0;
-        let skippedCount = 0;
-        const errorMessages: string[] = [];
-
+        const previewList: PreviewItem[] = [];
         results.data.forEach((row: any, index: number) => {
           const { name, category_id, price, item_code } = row;
+          const validationMessages: string[] = [];
+          let isValid = true;
+          let parsedPrice: number | undefined = undefined;
+          let categoryName: string | undefined = undefined;
 
-          if (!name || !category_id || price === undefined || price === null) {
-            skippedCount++;
-            errorMessages.push(`Row ${index + 2}: Missing required fields (name, category_id, price).`);
-            return;
+          if (!name || String(name).trim() === "") {
+            validationMessages.push("Name is missing.");
+            isValid = false;
           }
-
-          const categoryExists = categories.find(cat => cat.id === category_id);
-          if (!categoryExists) {
-            skippedCount++;
-            errorMessages.push(`Row ${index + 2}: Invalid category_id "${category_id}". Category not found.`);
-            return;
+          if (!category_id || String(category_id).trim() === "") {
+            validationMessages.push("Category ID is missing.");
+            isValid = false;
+          } else {
+            const categoryExists = categories.find(cat => cat.id === String(category_id).trim());
+            if (!categoryExists) {
+              validationMessages.push(`Category ID "${category_id}" not found.`);
+              // This could be a warning or an error depending on policy. For now, let's make it an error.
+              isValid = false; 
+            } else {
+              categoryName = categoryExists.name;
+            }
           }
-
-          const parsedPrice = parseFloat(price);
-          if (isNaN(parsedPrice) || parsedPrice < 0) {
-            skippedCount++;
-            errorMessages.push(`Row ${index + 2}: Invalid price "${price}". Must be a non-negative number.`);
-            return;
-          }
-
-          const newItem: Item = {
-            id: uuidv4(), // Let PosContext handle ID generation or use its own
-            name: String(name).trim(),
-            category: String(category_id).trim(),
-            price: parsedPrice,
-            itemCode: item_code ? String(item_code).trim() : undefined,
-            // description and imageUrl are not part of this import
-          };
           
-          addItemToContext(newItem); // This will show individual toasts
-          importedCount++;
+          if (price === undefined || price === null || String(price).trim() === "") {
+             validationMessages.push("Price is missing.");
+             isValid = false;
+          } else {
+            parsedPrice = parseFloat(String(price));
+            if (isNaN(parsedPrice) || parsedPrice < 0) {
+              validationMessages.push(`Invalid price: "${price}". Must be a non-negative number.`);
+              isValid = false;
+              parsedPrice = undefined; // Ensure it's not used if invalid
+            }
+          }
+
+          previewList.push({
+            id: `preview-${uuidv4()}`,
+            name: String(name || "").trim(),
+            categoryId: String(category_id || "").trim(),
+            categoryName: categoryName,
+            price: String(price || "").trim(),
+            itemCode: item_code ? String(item_code).trim() : undefined,
+            isValid: isValid,
+            parsedPrice: parsedPrice,
+            validationMessages: validationMessages,
+            originalRowData: row,
+          });
         });
-
-        if (importedCount > 0) {
-          toast({
-            title: "Import Successful",
-            description: `${importedCount} item(s) imported.`,
-          });
-        }
-        if (skippedCount > 0) {
-          toast({
-            variant: "destructive",
-            title: "Import Issues",
-            description: `${skippedCount} row(s) skipped. ${errorMessages.length > 0 ? errorMessages.join(' ') : ''}`,
-          });
-        }
-        if (importedCount === 0 && skippedCount === 0 && results.data.length > 0) {
-           toast({
-            title: "Import Notice",
-            description: "No new items were imported from the file. It might be empty or all rows had issues.",
-          });
-        } else if (results.data.length === 0) {
-           toast({
-            title: "Import Notice",
-            description: "The selected file was empty or contained no data rows.",
-          });
+        
+        if (previewList.length === 0) {
+            toast({
+                title: "Empty or Invalid File",
+                description: "The selected file was empty or contained no valid data rows to preview.",
+            });
+            resetFileInput();
+            return;
         }
 
-
-        // Reset file input
-        if (fileInputRef.current) {
-          fileInputRef.current.value = "";
-        }
+        setItemsToPreview(previewList);
+        setIsPreviewDialogOpen(true);
+        // File input reset is handled after dialog actions
       },
       error: (error) => {
         toast({
@@ -139,12 +163,69 @@ export default function EditItemListPage() {
           title: "Import Error",
           description: `Failed to parse CSV: ${error.message}`,
         });
-         if (fileInputRef.current) {
-          fileInputRef.current.value = "";
-        }
+        resetFileInput();
       }
     });
   };
+
+  const handleConfirmImport = () => {
+    let importedCount = 0;
+    let skippedCount = 0;
+
+    itemsToPreview.forEach(previewItem => {
+      if (previewItem.isValid && previewItem.parsedPrice !== undefined) {
+        const newItem: Item = {
+          id: uuidv4(),
+          name: previewItem.name,
+          category: previewItem.categoryId,
+          price: previewItem.parsedPrice,
+          itemCode: previewItem.itemCode,
+          // description and imageUrl are not part of this import
+        };
+        addItemToContext(newItem); // This shows individual toasts
+        importedCount++;
+      } else {
+        skippedCount++;
+      }
+    });
+
+    if (importedCount > 0) {
+      toast({
+        title: "Import Successful",
+        description: `${importedCount} item(s) imported.`,
+      });
+    }
+    if (skippedCount > 0) {
+      toast({
+        variant: "destructive",
+        title: "Import Notice",
+        description: `${skippedCount} item(s) from the preview were skipped due to issues.`,
+      });
+    }
+     if (importedCount === 0 && itemsToPreview.length > 0) {
+       toast({
+        title: "Import Notice",
+        description: "No items were imported. All previewed items had issues or were invalid.",
+      });
+    }
+
+    setIsPreviewDialogOpen(false);
+    setItemsToPreview([]);
+    resetFileInput();
+  };
+
+  const handleCancelImport = () => {
+    setIsPreviewDialogOpen(false);
+    setItemsToPreview([]);
+    resetFileInput();
+    toast({
+      title: "Import Cancelled",
+      description: "The item import process was cancelled.",
+    });
+  };
+
+  const validItemsForImportCount = itemsToPreview.filter(item => item.isValid).length;
+  const itemsWithIssuesCount = itemsToPreview.length - validItemsForImportCount;
 
 
   return (
@@ -241,6 +322,83 @@ export default function EditItemListPage() {
           </CardContent>
         </Card>
       </main>
+
+      <Dialog open={isPreviewDialogOpen} onOpenChange={setIsPreviewDialogOpen}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle className="text-xl">Import Preview</DialogTitle>
+            <DialogDescription>
+              Review the items parsed from your CSV file. Items with errors will be skipped.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="my-4">
+            <p>
+              <CheckCircle className="inline-block h-5 w-5 mr-1 text-green-600" /> 
+              {validItemsForImportCount} item(s) ready for import.
+            </p>
+            {itemsWithIssuesCount > 0 && (
+              <p className="mt-1">
+                <AlertTriangle className="inline-block h-5 w-5 mr-1 text-orange-500" />
+                {itemsWithIssuesCount} item(s) have issues and will be skipped.
+              </p>
+            )}
+          </div>
+
+          <ScrollArea className="h-[400px] border rounded-md">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Category</TableHead>
+                  <TableHead>Price (CSV)</TableHead>
+                  <TableHead>Code</TableHead>
+                  <TableHead>Messages</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {itemsToPreview.map((pItem) => (
+                  <TableRow key={pItem.id} className={!pItem.isValid ? "bg-red-50 dark:bg-red-900/30" : ""}>
+                    <TableCell>
+                      {pItem.isValid ? 
+                        <Badge variant="default" className="bg-green-600 hover:bg-green-700">Valid</Badge> : 
+                        <Badge variant="destructive">Error</Badge>
+                      }
+                    </TableCell>
+                    <TableCell className="font-medium">{pItem.name || <span className="italic text-muted-foreground">N/A</span>}</TableCell>
+                    <TableCell>
+                      {pItem.categoryName || <span className="italic text-muted-foreground">{pItem.categoryId || 'N/A'}</span>}
+                      {!pItem.categoryName && pItem.categoryId && <AlertTriangle className="inline-block h-4 w-4 ml-1 text-orange-500" title="Category ID not found"/>}
+                    </TableCell>
+                    <TableCell>{pItem.price || <span className="italic text-muted-foreground">N/A</span>}</TableCell>
+                    <TableCell className="font-code">{pItem.itemCode || <span className="italic text-muted-foreground">N/A</span>}</TableCell>
+                    <TableCell>
+                      {pItem.validationMessages.length > 0 ? (
+                        <ul className="list-disc list-inside text-xs">
+                          {pItem.validationMessages.map((msg, i) => <li key={i}>{msg}</li>)}
+                        </ul>
+                      ) : (
+                        <span className="text-green-600">OK</span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </ScrollArea>
+          <DialogFooter className="mt-6">
+            <Button variant="outline" onClick={handleCancelImport}>
+              <XCircle className="mr-2 h-4 w-4" /> Cancel
+            </Button>
+            <Button onClick={handleConfirmImport} disabled={validItemsForImportCount === 0}>
+              <UploadCloud className="mr-2 h-4 w-4" /> Upload {validItemsForImportCount} Item(s)
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
     </div>
   );
 }
+
