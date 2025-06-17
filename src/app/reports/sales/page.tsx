@@ -13,6 +13,7 @@ import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { BarChart3, DollarSign, FileText, ShoppingBag, Download, CalendarDays, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { ClientFormattedDate } from '@/components/utils/ClientFormattedDate'; // Import the new component
 
 export default function SalesReportPage() {
   const { salesHistory, formatCurrency } = usePos();
@@ -77,9 +78,9 @@ export default function SalesReportPage() {
       const url = URL.createObjectURL(blob);
       link.setAttribute("href", url);
       const baseFilename = 'sales_report';
-      const dateSuffix = startDate && endDate 
-        ? `_${format(startDate, 'yyyyMMdd')}_to_${format(endDate, 'yyyyMMdd')}` 
-        : startDate 
+      const dateSuffix = startDate && endDate
+        ? `_${format(startDate, 'yyyyMMdd')}_to_${format(endDate, 'yyyyMMdd')}`
+        : startDate
         ? `_from_${format(startDate, 'yyyyMMdd')}`
         : endDate
         ? `_up_to_${format(endDate, 'yyyyMMdd')}`
@@ -240,7 +241,7 @@ export default function SalesReportPage() {
                     {filteredSales.map((sale) => (
                       <TableRow key={sale.id} className="hover:bg-muted/10">
                         <TableCell className="font-medium font-code">{sale.id}</TableCell>
-                        <TableCell>{new Date(sale.date).toLocaleString()}</TableCell>
+                        <TableCell><ClientFormattedDate isoDateString={sale.date} /></TableCell>
                         <TableCell className="text-center">{sale.items.reduce((sum, item) => sum + item.quantity, 0)}</TableCell>
                         <TableCell className="text-right font-semibold">{formatCurrency(sale.totalAmount)}</TableCell>
                       </TableRow>
@@ -252,11 +253,10 @@ export default function SalesReportPage() {
             )}
           </CardContent>
            <CardFooter className="text-sm text-muted-foreground pt-4 border-t">
-            Report generated on: {new Date().toLocaleDateString()}
+            Report generated on: <ClientFormattedDate isoDateString={new Date().toISOString()} />
           </CardFooter>
         </Card>
       </main>
     </div>
   );
 }
-
