@@ -11,12 +11,12 @@ import { usePos } from '@/context/PosContext';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { BarChart3, DollarSign, FileText, ShoppingBag, Download, CalendarDays, XCircle } from 'lucide-react';
+import { BarChart3, DollarSign, FileText, ShoppingBag, Download, CalendarDays, XCircle, BarChartHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ClientFormattedDate } from '@/components/utils/ClientFormattedDate';
 
 export default function SalesReportPage() {
-  const { salesHistory, formatCurrency } = usePos();
+  const { salesHistory, formatCurrency, categories } = usePos();
   const [startDate, setStartDate] = useState<Date | undefined>(undefined);
   const [endDate, setEndDate] = useState<Date | undefined>(undefined);
   const [isStartDatePickerOpen, setStartDatePickerOpen] = useState(false);
@@ -51,6 +51,32 @@ export default function SalesReportPage() {
   const totalRevenue = filteredSales.reduce((sum, sale) => sum + sale.totalAmount, 0);
   const totalSalesCount = filteredSales.length;
   const averageSaleValue = totalSalesCount > 0 ? totalRevenue / totalSalesCount : 0;
+
+  const categoryPerformance = useMemo(() => {
+    if (!filteredSales.length || !categories.length) {
+      return [];
+    }
+
+    const salesByCategoryId: Record<string, { name: string; totalAmount: number; itemCount: number }> = {};
+
+    filteredSales.forEach(sale => {
+      sale.items.forEach(cartItem => {
+        const category = categories.find(c => c.id === cartItem.category);
+        if (category) {
+          if (!salesByCategoryId[category.id]) {
+            salesByCategoryId[category.id] = { name: category.name, totalAmount: 0, itemCount: 0 };
+          }
+          salesByCategoryId[category.id].totalAmount += cartItem.price * cartItem.quantity;
+          salesByCategoryId[category.id].itemCount += cartItem.quantity;
+        }
+      });
+    });
+
+    return Object.values(salesByCategoryId)
+      .sort((a, b) => b.totalAmount - a.totalAmount);
+
+  }, [filteredSales, categories]);
+
 
   const handleExportToCSV = () => {
     if (filteredSales.length === 0) {
@@ -218,7 +244,44 @@ export default function SalesReportPage() {
               </Card>
             </div>
 
-            <h3 className="text-xl font-semibold mb-4">Sales History</h3>
+            {categoryPerformance.length > 0 && (
+              <Card className="mt-6 mb-6 shadow-md border border-primary/20">
+                <CardHeader>
+                  <CardTitle className="text-xl font-semibold flex items-center text-primary">
+                    <BarChartHorizontal className="mr-2 h-5 w-5" />
+                    Category Performance
+                  </CardTitle>
+                  <CardDescription>Sales revenue and items sold, ranked by category. Reflects current date filters.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <ScrollArea className="h-[300px] border rounded-md">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-[80px]">Rank</TableHead>
+                          <TableHead>Category</TableHead>
+                          <TableHead className="text-center">Items Sold</TableHead>
+                          <TableHead className="text-right">Total Revenue</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {categoryPerformance.map((catPerf, index) => (
+                          <TableRow key={catPerf.name} className="hover:bg-muted/10">
+                            <TableCell className="font-medium text-center">{index + 1}</TableCell>
+                            <TableCell>{catPerf.name}</TableCell>
+                            <TableCell className="text-center">{catPerf.itemCount}</TableCell>
+                            <TableCell className="text-right font-semibold">{formatCurrency(catPerf.totalAmount)}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                     <ScrollBar orientation="vertical" />
+                  </ScrollArea>
+                </CardContent>
+              </Card>
+            )}
+
+            <h3 className="text-xl font-semibold mb-4 pt-4 border-t">Sales History</h3>
             {salesHistory.length === 0 ? (
               <div className="text-center py-10 text-muted-foreground">
                 <FileText className="mx-auto h-12 w-12 mb-4" />
@@ -265,3 +328,4 @@ export default function SalesReportPage() {
     </div>
   );
 }
+
