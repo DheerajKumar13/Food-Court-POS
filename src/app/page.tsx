@@ -1,10 +1,11 @@
+
 "use client";
 
 import { AppHeader } from '@/components/pos/AppHeader';
 import { CategorySelector } from '@/components/pos/CategorySelector';
 import { ItemDisplay } from '@/components/pos/ItemDisplay';
 import { Cart } from '@/components/pos/Cart';
-import { SalesRecommendations } from '@/components/pos/SalesRecommendations';
+// import { SalesRecommendations } from '@/components/pos/SalesRecommendations'; // Removed import
 import { Separator } from '@/components/ui/separator';
 
 export default function PosPage() {
@@ -13,13 +14,10 @@ export default function PosPage() {
       <AppHeader />
       <main className="flex-grow container mx-auto px-4 py-6 overflow-hidden">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[calc(100vh-100px)]"> {/* Adjusted height for header */}
-          {/* Left Column: Cart and AI Recommendations */}
-          <div className="lg:col-span-1 flex flex-col space-y-6 h-full overflow-y-auto pr-2 pb-4 custom-scrollbar">
-             <div className="flex-shrink-0 h-[60%] min-h-[300px]"> {/* Cart takes up more space */}
+          {/* Left Column: Cart */}
+          <div className="lg:col-span-1 flex flex-col h-full overflow-y-auto pr-2 pb-4 custom-scrollbar">
+             <div className="flex-grow"> {/* Cart takes up available space */}
                 <Cart />
-             </div>
-             <div className="flex-shrink-0">
-                <SalesRecommendations />
              </div>
           </div>
 
