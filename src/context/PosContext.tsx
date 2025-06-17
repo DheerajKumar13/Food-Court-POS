@@ -35,7 +35,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const { toast } = useToast();
 
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
+    return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amount);
   };
 
   const historicalSalesDataString = useMemo(() => {
@@ -114,7 +114,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     clearCart();
     toast({ title: "Sale Completed!", description: `Sale ${newSale.id} recorded. Total: ${formatCurrency(totalAmount)}` });
     return newSale.id;
-  }, [cart, clearCart, toast]);
+  }, [cart, clearCart, toast, formatCurrency]);
 
 
   return (
