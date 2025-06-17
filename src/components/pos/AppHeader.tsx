@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { usePos } from '@/context/PosContext';
-import { PackagePlus, Edit3, BarChart3, Trash2, ShoppingCart, Tags } from 'lucide-react';
+import { Home, PackagePlus, Edit3, BarChart3, Trash2, ShoppingCart, Tags } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 
 export function AppHeader() {
@@ -14,6 +14,7 @@ export function AppHeader() {
   const cartItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   const navLinks = [
+    { href: "/", label: "Home", icon: Home },
     { href: "/items/new", label: "Create Item", icon: PackagePlus },
     { href: "/categories/new", label: "Create Category", icon: Tags },
     { href: "/items/edit", label: "Edit Item", icon: Edit3 },
