@@ -1,18 +1,104 @@
+
 "use client";
 
+import { useState, useMemo } from 'react';
+import { format } from 'date-fns';
 import { AppHeader } from '@/components/pos/AppHeader';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { usePos } from '@/context/PosContext';
-import { BarChart3, DollarSign, FileText, ShoppingBag } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { BarChart3, DollarSign, FileText, ShoppingBag, Download, CalendarDays, XCircle } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 export default function SalesReportPage() {
   const { salesHistory, formatCurrency } = usePos();
+  const [startDate, setStartDate] = useState<Date | undefined>(undefined);
+  const [endDate, setEndDate] = useState<Date | undefined>(undefined);
+  const [isStartDatePickerOpen, setStartDatePickerOpen] = useState(false);
+  const [isEndDatePickerOpen, setEndDatePickerOpen] = useState(false);
 
-  const totalRevenue = salesHistory.reduce((sum, sale) => sum + sale.totalAmount, 0);
-  const totalSalesCount = salesHistory.length;
+  const filteredSales = useMemo(() => {
+    return salesHistory.filter(sale => {
+      const saleDate = new Date(sale.date);
+      if (startDate) {
+        const startOfDayStartDate = new Date(startDate);
+        startOfDayStartDate.setHours(0, 0, 0, 0);
+        if (saleDate < startOfDayStartDate) {
+          return false;
+        }
+      }
+      if (endDate) {
+        const endOfDayEndDate = new Date(endDate);
+        endOfDayEndDate.setHours(23, 59, 59, 999);
+        if (saleDate > endOfDayEndDate) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [salesHistory, startDate, endDate]);
+
+  const totalRevenue = filteredSales.reduce((sum, sale) => sum + sale.totalAmount, 0);
+  const totalSalesCount = filteredSales.length;
   const averageSaleValue = totalSalesCount > 0 ? totalRevenue / totalSalesCount : 0;
+
+  const handleExportToCSV = () => {
+    if (filteredSales.length === 0) {
+      alert("No data to export for the selected period.");
+      return;
+    }
+
+    const headers = ["Sale ID", "Date", "Time", "Total Items Sold", "Total Amount (INR)"];
+    const csvRows = [
+      headers.join(','),
+      ...filteredSales.map(sale => {
+        const saleDate = new Date(sale.date);
+        const formattedDate = format(saleDate, 'yyyy-MM-dd');
+        const formattedTime = format(saleDate, 'HH:mm:ss');
+        const totalItemsQuantity = sale.items.reduce((sum, item) => sum + item.quantity, 0);
+        return [
+          `"${sale.id.replace(/"/g, '""')}"`, // Escape double quotes in ID
+          formattedDate,
+          formattedTime,
+          totalItemsQuantity,
+          sale.totalAmount.toFixed(2)
+        ].join(',');
+      })
+    ];
+
+    const csvString = csvRows.join('\n');
+    const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a");
+    if (link.download !== undefined) {
+      const url = URL.createObjectURL(blob);
+      link.setAttribute("href", url);
+      const baseFilename = 'sales_report';
+      const dateSuffix = startDate && endDate 
+        ? `_${format(startDate, 'yyyyMMdd')}_to_${format(endDate, 'yyyyMMdd')}` 
+        : startDate 
+        ? `_from_${format(startDate, 'yyyyMMdd')}`
+        : endDate
+        ? `_up_to_${format(endDate, 'yyyyMMdd')}`
+        : '_all_time';
+      link.setAttribute("download", `${baseFilename}${dateSuffix}.csv`);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }
+  };
+
+  const clearFilters = () => {
+    setStartDate(undefined);
+    setEndDate(undefined);
+  };
+  
+  const hasActiveFilters = startDate || endDate;
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -20,14 +106,81 @@ export default function SalesReportPage() {
       <main className="flex-grow container mx-auto px-4 py-8">
         <Card className="shadow-xl">
           <CardHeader>
-            <CardTitle className="text-2xl font-headline text-primary flex items-center">
-              <BarChart3 className="mr-2 h-6 w-6" />
-              Sales Report
-            </CardTitle>
-            <CardDescription>
-              Overview of all completed sales transactions.
-            </CardDescription>
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+              <div>
+                <CardTitle className="text-2xl font-headline text-primary flex items-center">
+                  <BarChart3 className="mr-2 h-6 w-6" />
+                  Sales Report
+                </CardTitle>
+                <CardDescription>
+                  Overview of completed sales transactions. {hasActiveFilters ? "Filters are active." : ""}
+                </CardDescription>
+              </div>
+              <Button onClick={handleExportToCSV} variant="outline" size="sm" disabled={filteredSales.length === 0}>
+                <Download className="mr-2 h-4 w-4" />
+                Download CSV
+              </Button>
+            </div>
+            
+            <div className="mt-6 p-4 border rounded-lg bg-muted/30 flex flex-col sm:flex-row justify-between items-center gap-4">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <Popover open={isStartDatePickerOpen} onOpenChange={setStartDatePickerOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant={"outline"}
+                      className={cn(
+                        "w-[200px] justify-start text-left font-normal",
+                        !startDate && "text-muted-foreground"
+                      )}
+                    >
+                      <CalendarDays className="mr-2 h-4 w-4" />
+                      {startDate ? format(startDate, "PPP") : <span>Start date</span>}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      selected={startDate}
+                      onSelect={(date) => { setStartDate(date); setStartDatePickerOpen(false); }}
+                      initialFocus
+                      disabled={(date) => endDate ? date > endDate : false}
+                    />
+                  </PopoverContent>
+                </Popover>
+                <span className="text-muted-foreground hidden sm:inline">-</span>
+                <Popover open={isEndDatePickerOpen} onOpenChange={setEndDatePickerOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant={"outline"}
+                      className={cn(
+                        "w-[200px] justify-start text-left font-normal",
+                        !endDate && "text-muted-foreground"
+                      )}
+                    >
+                      <CalendarDays className="mr-2 h-4 w-4" />
+                      {endDate ? format(endDate, "PPP") : <span>End date</span>}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      selected={endDate}
+                      onSelect={(date) => { setEndDate(date); setEndDatePickerOpen(false); }}
+                      initialFocus
+                      disabled={(date) => startDate ? date < startDate : false}
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+              {hasActiveFilters && (
+                <Button onClick={clearFilters} variant="ghost" size="sm">
+                  <XCircle className="mr-2 h-4 w-4" />
+                  Clear Filters
+                </Button>
+              )}
+            </div>
           </CardHeader>
+
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
               <Card>
@@ -50,7 +203,7 @@ export default function SalesReportPage() {
               </Card>
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Average Sale Value</CardTitle>
+                  <CardTitle className="text-sm font-medium">Avg. Sale Value</CardTitle>
                   <DollarSign className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
@@ -66,6 +219,12 @@ export default function SalesReportPage() {
                 <p className="text-lg font-semibold">No sales recorded yet.</p>
                 <p>Complete some sales to see them appear here.</p>
               </div>
+            ) : filteredSales.length === 0 && hasActiveFilters ? (
+               <div className="text-center py-10 text-muted-foreground">
+                <FileText className="mx-auto h-12 w-12 mb-4" />
+                <p className="text-lg font-semibold">No sales match your filters.</p>
+                <p>Try adjusting or clearing the date range.</p>
+              </div>
             ) : (
               <ScrollArea className="h-[400px] border rounded-md">
                 <Table>
@@ -78,7 +237,7 @@ export default function SalesReportPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {salesHistory.map((sale) => (
+                    {filteredSales.map((sale) => (
                       <TableRow key={sale.id} className="hover:bg-muted/10">
                         <TableCell className="font-medium font-code">{sale.id}</TableCell>
                         <TableCell>{new Date(sale.date).toLocaleString()}</TableCell>
@@ -100,3 +259,4 @@ export default function SalesReportPage() {
     </div>
   );
 }
+
