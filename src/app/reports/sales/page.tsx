@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { format } from 'date-fns';
 import { AppHeader } from '@/components/pos/AppHeader';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -13,7 +13,7 @@ import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { BarChart3, DollarSign, FileText, ShoppingBag, Download, CalendarDays, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { ClientFormattedDate } from '@/components/utils/ClientFormattedDate'; // Import the new component
+import { ClientFormattedDate } from '@/components/utils/ClientFormattedDate';
 
 export default function SalesReportPage() {
   const { salesHistory, formatCurrency } = usePos();
@@ -21,6 +21,11 @@ export default function SalesReportPage() {
   const [endDate, setEndDate] = useState<Date | undefined>(undefined);
   const [isStartDatePickerOpen, setStartDatePickerOpen] = useState(false);
   const [isEndDatePickerOpen, setEndDatePickerOpen] = useState(false);
+  const [generationTime, setGenerationTime] = useState<string | null>(null);
+
+  useEffect(() => {
+    setGenerationTime(new Date().toISOString());
+  }, []);
 
   const filteredSales = useMemo(() => {
     return salesHistory.filter(sale => {
@@ -62,7 +67,7 @@ export default function SalesReportPage() {
         const formattedTime = format(saleDate, 'HH:mm:ss');
         const totalItemsQuantity = sale.items.reduce((sum, item) => sum + item.quantity, 0);
         return [
-          `"${sale.id.replace(/"/g, '""')}"`, // Escape double quotes in ID
+          `"${sale.id.replace(/"/g, '""')}"`, 
           formattedDate,
           formattedTime,
           totalItemsQuantity,
@@ -253,7 +258,7 @@ export default function SalesReportPage() {
             )}
           </CardContent>
            <CardFooter className="text-sm text-muted-foreground pt-4 border-t">
-            Report generated on: <ClientFormattedDate isoDateString={new Date().toISOString()} />
+            Report generated on: {generationTime ? <ClientFormattedDate isoDateString={generationTime} /> : 'Loading...'}
           </CardFooter>
         </Card>
       </main>
