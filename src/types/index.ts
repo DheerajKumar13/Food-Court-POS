@@ -4,7 +4,7 @@ import type { LucideIcon } from 'lucide-react';
 export interface Item {
   id: string;
   name: string;
-  description: string;
+  description?: string; // Made optional
   category: string; // Category ID
   price: number;
   imageUrl?: string;

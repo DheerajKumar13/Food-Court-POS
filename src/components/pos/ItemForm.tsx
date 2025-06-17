@@ -7,7 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
+// import { Textarea } from '@/components/ui/textarea'; // No longer needed
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -20,10 +20,10 @@ import { useToast } from "@/hooks/use-toast";
 
 const itemSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters." }),
-  description: z.string().min(5, { message: "Description must be at least 5 characters." }),
+  // description: z.string().min(5, { message: "Description must be at least 5 characters." }), // Removed
   category: z.string().min(1, { message: "Please select a category." }),
   price: z.coerce.number().min(0.01, { message: "Price must be greater than 0." }),
-  imageUrl: z.string().url({ message: "Please enter a valid URL." }).optional().or(z.literal('')),
+  // imageUrl: z.string().url({ message: "Please enter a valid URL." }).optional().or(z.literal('')), // Removed
   itemCode: z.string().optional(),
 });
 
@@ -44,46 +44,59 @@ export function ItemForm({ initialData, onSubmitSuccess, formId, showSubmitButto
   const form = useForm<ItemFormData>({
     resolver: zodResolver(itemSchema),
     defaultValues: initialData ? {
-      ...initialData,
+      name: initialData.name,
+      category: initialData.category,
       price: initialData.price,
-      imageUrl: initialData.imageUrl || '',
       itemCode: initialData.itemCode || '',
+      // description and imageUrl are not part of the form schema anymore
     } : {
       name: '',
-      description: '',
       category: '',
       price: 0,
-      imageUrl: '',
       itemCode: `ITEM-${uuidv4().substring(0,4).toUpperCase()}`
     },
   });
   
   useEffect(() => {
     if (initialData) {
-      form.reset({
-        ...initialData,
+      form.reset({ // Only reset fields that are part of the form
+        name: initialData.name,
+        category: initialData.category,
         price: initialData.price,
-        imageUrl: initialData.imageUrl || '',
         itemCode: initialData.itemCode || '',
+      });
+    } else {
+       // Reset to new item defaults if initialData becomes null/undefined (e.g. navigating from edit to new)
+      form.reset({
+        name: '',
+        category: '',
+        price: 0,
+        itemCode: `ITEM-${uuidv4().substring(0,4).toUpperCase()}`,
       });
     }
   }, [initialData, form]);
 
-  const onSubmit = (data: ItemFormData) => {
-    const itemData: Item = {
-      id: initialData?.id || uuidv4(),
+  const onSubmit = (data: ItemFormData) => { // data will not contain description or imageUrl
+    const baseItemData = {
       name: data.name,
-      description: data.description,
       category: data.category,
       price: data.price,
-      imageUrl: data.imageUrl,
       itemCode: data.itemCode,
     };
 
-    if (initialData) {
-      editItemInContext(itemData);
-    } else {
-      addItemToContext(itemData);
+    if (initialData) { // Editing existing item
+      const updatedItem: Item = {
+        ...initialData, // Start with all existing fields (including potentially description, imageUrl)
+        ...baseItemData, // Override with form data
+      };
+      editItemInContext(updatedItem);
+    } else { // Creating new item
+      const newItem: Item = {
+        id: uuidv4(),
+        ...baseItemData,
+        // description and imageUrl will be undefined as they are not in baseItemData
+      };
+      addItemToContext(newItem);
     }
     
     if (onSubmitSuccess) {
@@ -120,19 +133,7 @@ export function ItemForm({ initialData, onSubmitSuccess, formId, showSubmitButto
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name="description"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Description</FormLabel>
-                  <FormControl>
-                    <Textarea placeholder="A brief description of the item." {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {/* Description Field Removed */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <FormField
                 control={form.control}
@@ -172,19 +173,7 @@ export function ItemForm({ initialData, onSubmitSuccess, formId, showSubmitButto
                 )}
               />
             </div>
-            <FormField
-              control={form.control}
-              name="imageUrl"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Image URL (Optional)</FormLabel>
-                  <FormControl>
-                    <Input placeholder="https://placehold.co/300x200.png" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {/* Image URL Field Removed */}
              <FormField
               control={form.control}
               name="itemCode"
