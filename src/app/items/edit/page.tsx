@@ -3,11 +3,12 @@
 
 import { AppHeader } from '@/components/pos/AppHeader';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { usePos } from '@/context/PosContext';
-import { Edit3, HardHat, PackageSearch, PlusCircle } from 'lucide-react';
+import { Edit3, HardHat, PackageSearch, PlusCircle, List } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { Separator } from '@/components/ui/separator';
 
 export default function EditItemListPage() {
   const { items, formatCurrency } = usePos();
@@ -20,11 +21,11 @@ export default function EditItemListPage() {
           <CardHeader className="flex flex-row justify-between items-center">
             <div>
               <CardTitle className="text-2xl font-headline text-primary flex items-center">
-                <PackageSearch className="mr-2 h-6 w-6" />
+                <List className="mr-2 h-6 w-6" />
                 Manage Items
               </CardTitle>
               <CardDescription>
-                View and manage your product inventory. Click an item to edit.
+                View and manage your product inventory. Click the pencil icon to edit an item.
               </CardDescription>
             </div>
              <Button asChild>
@@ -42,33 +43,32 @@ export default function EditItemListPage() {
                 <p>Click "Add New Item" to get started.</p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {items.map(item => (
-                  <Card key={item.id} className="overflow-hidden hover:shadow-lg transition-shadow">
-                    {item.imageUrl && (
-                      <div className="relative h-40 w-full">
-                        <Image src={item.imageUrl} alt={item.name} fill className="object-cover" data-ai-hint="product item"/>
+              <ul className="space-y-3">
+                {items.map((item, index) => (
+                  <li key={item.id}>
+                    <div className="flex items-center justify-between p-4 bg-muted/20 rounded-lg hover:shadow-md transition-shadow">
+                      <div className="flex items-center space-x-4">
+                        {item.imageUrl && (
+                          <div className="relative h-16 w-16 rounded-md overflow-hidden shrink-0">
+                            <Image src={item.imageUrl} alt={item.name} fill className="object-cover" data-ai-hint="product item"/>
+                          </div>
+                        )}
+                        <div>
+                          <h4 className="font-semibold text-lg">{item.name}</h4>
+                          <p className="text-sm text-muted-foreground font-code">{item.itemCode || 'N/A'}</p>
+                          <p className="text-md font-semibold text-primary">{formatCurrency(item.price)}</p>
+                        </div>
                       </div>
-                    )}
-                    <CardHeader>
-                      <CardTitle className="truncate text-lg">{item.name}</CardTitle>
-                      <CardDescription className="font-code text-xs">{item.itemCode || 'N/A'}</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <p className="text-sm text-muted-foreground h-12 overflow-hidden">{item.description}</p>
-                      <p className="text-xl font-semibold text-primary mt-2">{formatCurrency(item.price)}</p>
-                    </CardContent>
-                    <CardFooter>
-                      <Button variant="outline" className="w-full" asChild>
-                        <Link href={`/items/edit/${item.id}`}>
-                          <Edit3 className="mr-2 h-4 w-4" />
-                          Edit Item
+                      <Button variant="ghost" size="icon" asChild>
+                        <Link href={`/items/edit/${item.id}`} aria-label={`Edit ${item.name}`}>
+                          <Edit3 className="h-5 w-5 text-primary" />
                         </Link>
                       </Button>
-                    </CardFooter>
-                  </Card>
+                    </div>
+                    {index < items.length - 1 && <Separator className="my-3" />}
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
           </CardContent>
         </Card>
