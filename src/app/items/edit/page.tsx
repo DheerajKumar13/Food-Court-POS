@@ -2,7 +2,7 @@
 
 import { AppHeader } from '@/components/pos/AppHeader';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { usePos } from '@/context/PosContext';
 import { Edit3, HardHat, PackageSearch, PlusCircle } from 'lucide-react';
 import Link from 'next/link';
