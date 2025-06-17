@@ -1,9 +1,10 @@
+
 "use client";
 
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { usePos } from '@/context/PosContext';
-import { PackagePlus, Edit3, BarChart3, Trash2, ShoppingCart } from 'lucide-react';
+import { PackagePlus, Edit3, BarChart3, Trash2, ShoppingCart, Tags } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 
 export function AppHeader() {
@@ -14,6 +15,7 @@ export function AppHeader() {
 
   const navLinks = [
     { href: "/items/new", label: "Create Item", icon: PackagePlus },
+    { href: "/categories/new", label: "Create Category", icon: Tags },
     { href: "/items/edit", label: "Edit Item", icon: Edit3 },
     { href: "/reports/sales", label: "Sale Report", icon: BarChart3 },
   ];
