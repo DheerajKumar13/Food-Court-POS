@@ -6,20 +6,17 @@ import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/componen
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { Printer, Hash } from 'lucide-react'; // Hash for Item Code, DollarSign removed
+import { Printer, Hash } from 'lucide-react';
 import Image from 'next/image';
 
 export function BillPreview() {
-  const { cart, formatCurrency, salesHistory } = usePos(); // Get salesHistory to find current sale ID
+  const { cart, formatCurrency, salesHistory } = usePos(); 
   
-  // This component is typically shown *before* completeSale is called, so cart has items.
-  // If it needs to show a specific sale, an ID would be passed.
-  // For now, it shows current cart, which is what's needed before payment.
   const itemsToDisplay = cart;
-  const currentSaleId = `PENDING-${new Date().getTime().toString().slice(-6)}`; // Temporary ID for display
+  const currentSaleId = `PENDING-${new Date().getTime().toString().slice(-6)}`; 
 
   const subtotal = itemsToDisplay.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const taxRate = 0.08; // Example tax rate (8%)
+  const taxRate = 0.08; 
   const taxAmount = subtotal * taxRate;
   const totalAmount = subtotal + taxAmount;
 
@@ -38,7 +35,6 @@ export function BillPreview() {
   
   const getImageHint = (itemName: string) => {
     if (itemName.toLowerCase().includes('laptop')) return 'laptop computer';
-    // Add more hints as needed
     return 'product item';
   }
 
@@ -102,7 +98,7 @@ export function BillPreview() {
           <Separator className="my-2" />
           <div className="flex justify-between font-bold text-lg text-primary items-center">
             <span>Total Amount:</span>
-            <span className="flex items-center">{formatCurrency(totalAmount)}</span>
+            <span>{formatCurrency(totalAmount)}</span>
           </div>
         </div>
       </CardContent>
@@ -126,16 +122,14 @@ export function BillPreview() {
             box-shadow: none !important;
             border: none !important;
           }
-          /* Hide scrollbars for printing */
           .print-container ::-webkit-scrollbar {
             display: none;
           }
           .print-container [class*="ScrollArea"] {
-             height: auto !important; /* Allow full content height when printing */
+             height: auto !important; 
              overflow: visible !important;
           }
-          /* Ensure buttons not related to printing are hidden */
-          .print-container button:not(.print-button-class) { /* Add a class to the actual print button if needed */
+          .print-container button:not(.print-button-class) { 
             display: none !important;
           }
         }
@@ -143,3 +137,4 @@ export function BillPreview() {
     </Card>
   );
 }
+

@@ -49,52 +49,54 @@ export function Cart() {
     }
   }, [selectedCartItem, activeNumpadAction, hasUserTyped]); // No numpadInput here
 
-  // Effect to apply numpadInput changes to the cart IF the user has typed.
+  // Effect to apply numpadInput changes to the cart IF the user has typed or input is cleared.
   useEffect(() => {
-    if (!selectedCartItem || activeNumpadAction !== 'qty' || !hasUserTyped) {
+    if (!selectedCartItem || activeNumpadAction !== 'qty') {
       return;
     }
-
-    if (numpadInput === "") {
-      // User has cleared the input (via Trash2 button or backspacing to empty).
-      // Do not remove the item. Wait for them to type a new quantity or "0".
+  
+    if (!hasUserTyped && numpadInput === selectedCartItem.quantity.toString()) {
+      // Numpad was just synced to cart, user hasn't typed, no actual change needed.
+      return;
+    }
+  
+    if (numpadInput === "" && hasUserTyped) {
+      // User has actively cleared the input (via Trash2 button or backspacing to empty).
+      // Do not remove the item yet. Wait for them to type a new quantity or "0".
       // The item remains selected, numpad visible.
       return;
     }
-
+  
     const newQuantity = parseFloat(numpadInput);
-
-    if (isNaN(newQuantity)) { // E.g., if numpadInput is just "."
+  
+    if (isNaN(newQuantity) && numpadInput !== "") { // E.g., if numpadInput is just "." or invalid
       return;
     }
-
-    if (newQuantity <= 0) { // This includes explicit "0" entry
+  
+    if (numpadInput !== "" && newQuantity <= 0) { // Includes explicit "0" entry or negative numbers
       removeFromCart(selectedCartItem.id);
       // selectedCartItem might become null, handled by the other useEffect
-    } else {
+    } else if (numpadInput !== "" && newQuantity > 0) {
       // Update if quantity is different.
-      // No need to check hasUserTyped here again, as the initial guard for this effect handles it.
       if (newQuantity !== selectedCartItem.quantity) {
          updateCartItemQuantity(selectedCartItem.id, newQuantity);
       }
     }
+    // If numpadInput is "" and !hasUserTyped (e.g. item removed from cart), this effect does nothing to the cart
+  
   }, [numpadInput, selectedCartItem, activeNumpadAction, hasUserTyped, updateCartItemQuantity, removeFromCart]);
 
 
   // Effect to handle initial item selection or cart changes
   useEffect(() => {
     if (!selectedCartItem && cart.length > 0) {
-      // If no item is selected but cart has items, select the last one.
       const lastItem = cart[cart.length - 1];
       setSelectedCartItem(lastItem);
-      // setHasUserTyped(false) will be handled by handleItemSelect indirectly or direct call
-      // setNumpadInput will be handled by the first useEffect based on !hasUserTyped
+      setHasUserTyped(false);
     } else if (selectedCartItem && !cart.find(i => i.id === selectedCartItem.id)) {
-      // If selected item is no longer in cart, clear selection
       setSelectedCartItem(null);
       // setHasUserTyped(false) and setNumpadInput("") will be handled by the first useEffect
     } else if (selectedCartItem) {
-      // If selected item is still in cart, ensure it's up-to-date (e.g. quantity changed externally)
       const currentItemInCart = cart.find(i => i.id === selectedCartItem.id);
       if (currentItemInCart && (currentItemInCart.quantity !== selectedCartItem.quantity || currentItemInCart.price !== selectedCartItem.price)) {
         setSelectedCartItem(currentItemInCart);
@@ -107,8 +109,7 @@ export function Cart() {
 
   const handleItemSelect = (item: CartItem) => {
     setSelectedCartItem(item);
-    setHasUserTyped(false); // Reset: numpad will now show item's current quantity
-    // The first useEffect will handle setting numpadInput based on 'qty' mode and !hasUserTyped
+    setHasUserTyped(false); 
   };
 
   const handleNumpadDigit = (digit: string) => {
@@ -116,35 +117,31 @@ export function Cart() {
       if (digit === '.' && activeNumpadAction === 'qty') return;
 
       setNumpadInput(prevNumpadInput => {
-        if (!hasUserTyped && prevNumpadInput !== "") { // First digit after selection/mode change
+        if (!hasUserTyped && prevNumpadInput !== "") { 
           return digit;
-        } else { // Appending or typing into an empty field
-          if (prevNumpadInput === "0" && digit !== ".") return digit; // Avoid "01", "02"
-          if (prevNumpadInput.length >= 5 && activeNumpadAction === 'qty') return prevNumpadInput; // Limit length
+        } else { 
+          if (prevNumpadInput === "0" && digit !== ".") return digit; 
+          if (prevNumpadInput.length >= 5 && activeNumpadAction === 'qty') return prevNumpadInput; 
           return prevNumpadInput + digit;
         }
       });
       setHasUserTyped(true);
     }
-    // Logic for price/discount would go here if re-enabled
   };
 
   const handleNumpadBackspace = () => { // This is for the Trash2 clear button
     setNumpadInput("");
-    setHasUserTyped(true); // Signifies user actively cleared input, ready for new value or "0"
+    setHasUserTyped(true); 
   };
 
   const handleNumpadAction = (action: 'qty' | 'price' | 'discount') => {
     setActiveNumpadAction(action);
-    setHasUserTyped(false); // Reset typing state when mode changes
-    // First useEffect will update numpadInput based on new mode and selected item
+    setHasUserTyped(false); 
   };
 
-  const handleDeleteSelectedItem = () => { // For the "DEL" button
+  const handleDeleteSelectedItem = () => { 
     if (selectedCartItem) {
       removeFromCart(selectedCartItem.id);
-      // selectedCartItem will be cleared by the useEffect reacting to cart changes (becoming null)
-      // which then clears numpadInput and hasUserTyped via the first useEffect.
     }
   };
 
@@ -231,7 +228,7 @@ export function Cart() {
         <Separator className="my-1" />
         <div className="flex justify-between items-center text-lg font-semibold">
           <span>Total:</span>
-          <span className="text-primary flex items-center">
+          <span className="text-primary">
             {formatCurrency(totalAmount + taxes)}
           </span>
         </div>
@@ -266,7 +263,7 @@ export function Cart() {
           <NumpadButton onClick={() => handleNumpadDigit("8")}>8</NumpadButton>
           <NumpadButton onClick={() => handleNumpadDigit("9")}>9</NumpadButton>
           <NumpadButton
-            onClick={handleDeleteSelectedItem} // This is the "DEL" button
+            onClick={handleDeleteSelectedItem} 
             variant="destructive"
             className="bg-destructive/80 hover:bg-destructive"
           >
@@ -277,7 +274,7 @@ export function Cart() {
           <NumpadButton onClick={() => handleNumpadDigit("0")}>0</NumpadButton>
           <NumpadButton onClick={() => handleNumpadDigit(".")} className="bg-muted/50 hover:bg-muted" disabled={activeNumpadAction === 'qty'}>.</NumpadButton>
           <NumpadButton onClick={handleNumpadBackspace} variant="outline" className="border-destructive text-destructive hover:bg-destructive/10">
-            <Trash2 className="h-5 w-5" /> {/* Clear/Backspace button */}
+            <Trash2 className="h-5 w-5" /> 
           </NumpadButton>
         </div>
       )}
@@ -296,3 +293,4 @@ export function Cart() {
     </div>
   );
 }
+

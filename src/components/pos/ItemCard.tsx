@@ -21,7 +21,7 @@ export function ItemCard({ item }: ItemCardProps) {
   const handleAddToCart = () => {
     if (quantity > 0) {
       addToCart(item, quantity);
-      setQuantity(1); // Reset quantity after adding
+      setQuantity(1); 
     }
   };
   
@@ -58,7 +58,7 @@ export function ItemCard({ item }: ItemCardProps) {
       )}
       <CardContent className="p-4 flex-grow">
         <p className="text-sm text-muted-foreground h-10 overflow-hidden">{item.description}</p>
-        <p className="text-lg font-semibold text-primary mt-2 flex items-center">
+        <p className="text-lg font-semibold text-primary mt-2">
           {formatCurrency(item.price)}
         </p>
       </CardContent>
@@ -82,3 +82,4 @@ export function ItemCard({ item }: ItemCardProps) {
     </Card>
   );
 }
+
