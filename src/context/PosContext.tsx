@@ -9,6 +9,9 @@ import { v4 as uuidv4 } from 'uuid'; // For generating unique IDs
 
 const PosContext = createContext<PosContextType | undefined>(undefined);
 
+const COMPANY_NAME_STORAGE_KEY = 'lorvenPosCompanyName';
+const DEFAULT_COMPANY_NAME = 'LorvenPOS';
+
 export const PosProvider = ({ children }: { children: ReactNode }) => {
   const [items, setItems] = useState<Item[]>(MOCK_ITEMS);
   const [categories, setCategories] = useState<Category[]>(MOCK_CATEGORIES);
@@ -16,6 +19,23 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const [selectedCategory, _setSelectedCategory] = useState<string | null>(null);
   const [hasActiveCategorySelection, setHasActiveCategorySelection] = useState<boolean>(false);
   const { toast } = useToast();
+
+  const [companyName, setCompanyNameState] = useState<string>(DEFAULT_COMPANY_NAME);
+
+  useEffect(() => {
+    const storedCompanyName = localStorage.getItem(COMPANY_NAME_STORAGE_KEY);
+    if (storedCompanyName) {
+      setCompanyNameState(storedCompanyName);
+    }
+  }, []);
+
+  const setCompanyName = useCallback((name: string) => {
+    const newName = name.trim() === "" ? DEFAULT_COMPANY_NAME : name;
+    setCompanyNameState(newName);
+    localStorage.setItem(COMPANY_NAME_STORAGE_KEY, newName);
+    toast({ title: "Company Name Updated", description: `Set to ${newName}` });
+  }, [toast]);
+
 
   const saleNameCounterRef = useRef(100); // Start counter at 100
 
@@ -64,6 +84,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     if (typeof amount !== 'number' || isNaN(amount)) {
       return '₹0.00';
     }
+    // Manually prepend Rupee symbol, use toLocaleString for number formatting
     const numberPart = amount.toLocaleString('en-IN', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
@@ -150,7 +171,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     setPendingSales(prev => [...prev, newSale]);
     setActiveSaleId(newSaleId);
 
-    toast({ title: "New Sale Started", description: `Switched to ${newSale.name}.` });
+    toast({ title: "New Order Started", description: `Switched to Order ${newSale.name}.` });
     return newSaleId;
   }, [toast]);
 
@@ -160,16 +181,16 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     const saleToSwitchTo = pendingSales.find(s => s.id === saleId);
     if (saleToSwitchTo) {
         setActiveSaleId(saleId);
-        toast({ title: "Switched Sale", description: `Now viewing ${saleToSwitchTo.name}.` });
+        toast({ title: "Switched Order", description: `Now viewing Order ${saleToSwitchTo.name}.` });
     } else {
-        toast({ variant: "destructive", title: "Error", description: "Sale not found." });
+        toast({ variant: "destructive", title: "Error", description: "Order not found." });
     }
   }, [activeSaleId, pendingSales, toast]);
   
   const deletePendingSale = useCallback((saleIdToDelete: string) => {
     setPendingSales(prevSales => {
         if (prevSales.length <= 1) {
-            toast({ variant: "destructive", title: "Cannot Delete", description: "Cannot delete the last pending sale." });
+            toast({ variant: "destructive", title: "Cannot Delete", description: "Cannot delete the last pending order." });
             return prevSales;
         }
 
@@ -179,7 +200,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         if (activeSaleId === saleIdToDelete) {
             setActiveSaleId(updatedSales.length > 0 ? updatedSales[0].id : null);
         }
-        toast({ title: "Sale Discarded", description: `Pending sale "${saleBeingDeleted?.name || 'Unknown'}" discarded.` });
+        toast({ title: "Order Discarded", description: `Pending order "${saleBeingDeleted?.name || 'Unknown'}" discarded.` });
         return updatedSales;
     });
   }, [activeSaleId, toast]);
@@ -188,7 +209,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const renamePendingSale = useCallback((saleIdToRename: string, newName: string) => {
     const trimmedName = newName.trim();
     if (!trimmedName) {
-        toast({ variant: "destructive", title: "Error", description: "Sale name cannot be empty." });
+        toast({ variant: "destructive", title: "Error", description: "Order name cannot be empty." });
         return;
     }
     setPendingSales(prev =>
@@ -196,7 +217,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
             sale.id === saleIdToRename ? { ...sale, name: trimmedName } : sale
         )
     );
-    toast({ title: "Sale Renamed", description: `Sale renamed to "${trimmedName}".` });
+    toast({ title: "Order Renamed", description: `Order renamed to "${trimmedName}".` });
   }, [toast]);
 
   const updateActiveSaleItems = useCallback((newItemsForActiveSale: CartItem[]) => {
@@ -210,7 +231,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
   const addToCart = useCallback((item: Item, quantity: number) => {
     if (!activeSaleId) {
-        toast({ variant: "destructive", title: "Error", description: "No active sale." }); return;
+        toast({ variant: "destructive", title: "Error", description: "No active order." }); return;
     }
     if (quantity <= 0) {
       toast({ variant: "destructive", title: "Invalid Quantity", description: "Quantity must be > 0." }); return;
@@ -230,7 +251,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         newItems = [...currentActiveSaleItems, { ...item, quantity }];
     }
     updateActiveSaleItems(newItems);
-    toast({ title: "Added to Cart", description: `${quantity} x ${item.name} added to ${getActiveSaleName()}.` });
+    toast({ title: "Added to Cart", description: `${quantity} x ${item.name} added to Order ${getActiveSaleName()}.` });
   }, [activeSaleId, pendingSales, toast, getActiveSaleName, updateActiveSaleItems]);
 
   const removeFromCart = useCallback((itemId: string) => {
@@ -240,7 +261,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     const newItems = currentActiveSaleItems.filter(item => item.id !== itemId);
     updateActiveSaleItems(newItems);
     if (itemToRemove) {
-        toast({ title: "Item Removed", description: `${itemToRemove.name} removed from ${getActiveSaleName()}.` });
+        toast({ title: "Item Removed", description: `${itemToRemove.name} removed from Order ${getActiveSaleName()}.` });
     }
   }, [activeSaleId, pendingSales, toast, getActiveSaleName, updateActiveSaleItems]);
 
@@ -260,16 +281,16 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const clearCart = useCallback(() => { 
     if (!activeSaleId) return;
     updateActiveSaleItems([]);
-    toast({ title: "Cart Cleared", description: `${getActiveSaleName()}'s items cleared.` });
+    toast({ title: "Cart Cleared", description: `Order ${getActiveSaleName()}'s items cleared.` });
   }, [activeSaleId, toast, getActiveSaleName, updateActiveSaleItems]);
 
   const completeSale = useCallback((): string | null => {
     if (!activeSaleId) {
-        toast({ variant: "destructive", title: "Error", description: "No active sale to complete." }); return null;
+        toast({ variant: "destructive", title: "Error", description: "No active order to complete." }); return null;
     }
     const activeSaleInstance = pendingSales.find(s => s.id === activeSaleId);
     if (!activeSaleInstance || activeSaleInstance.items.length === 0) {
-      toast({ variant: "destructive", title: "Empty Cart", description: "Cannot complete sale for an empty cart." }); return null;
+      toast({ variant: "destructive", title: "Empty Cart", description: "Cannot complete order for an empty cart." }); return null;
     }
 
     const totalAmount = activeSaleInstance.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -298,7 +319,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         return updatedSales;
     });
 
-    toast({ title: "Sale Completed!", description: `${completedSaleName} recorded. Total: ${formatCurrency(totalAmount)}` });
+    toast({ title: "Order Completed!", description: `Order ${completedSaleName} recorded. Total: ${formatCurrency(totalAmount)}` });
     return newSaleRecord.id;
   }, [activeSaleId, pendingSales, formatCurrency, toast]);
 
@@ -333,6 +354,8 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         deletePendingSale,
         renamePendingSale,
         getActiveSaleName,
+        companyName,
+        setCompanyName,
       }}
     >
       {children}

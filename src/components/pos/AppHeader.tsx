@@ -4,13 +4,19 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { usePos } from '@/context/PosContext';
-import { Home, PackagePlus, Edit3, BarChart3, ShoppingCart, Tags, Settings } from 'lucide-react'; // Added Settings
+import { Home, PackagePlus, Edit3, BarChart3, ShoppingCart, Tags, Settings } from 'lucide-react';
 import { usePathname } from 'next/navigation';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFooter, SheetTrigger } from '@/components/ui/sheet'; // Added SheetTrigger
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useState, useEffect } from 'react';
 
 
 export function AppHeader() {
-  const { cart, getActiveSaleName } = usePos();
+  const { cart, getActiveSaleName, companyName, setCompanyName } = usePos();
   const pathname = usePathname();
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [tempCompanyName, setTempCompanyName] = useState(companyName);
 
   const cartItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -22,11 +28,33 @@ export function AppHeader() {
     { href: "/reports/sales", label: "Sale Report", icon: BarChart3 },
   ];
 
+  const handleCompanyNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setTempCompanyName(e.target.value);
+  };
+
+  const handleSaveCompanyName = () => {
+    setCompanyName(tempCompanyName);
+    // setIsSettingsOpen(false); // Sheet might close itself, or you can control it
+  };
+  
+  // Update tempCompanyName if companyName from context changes (e.g. due to another tab)
+  // This is important if the Sheet is not modal and the context could change while it's open.
+  // However, for a simple settings sheet, usually it's modal or closes on save.
+  // If Sheet's onOpenChange updates isSettingsOpen, we might need to sync tempCompanyName when sheet opens.
+  // For simplicity now, we assume save/close flow.
+
+  useEffect(() => {
+    if (isSettingsOpen) {
+      setTempCompanyName(companyName);
+    }
+  }, [isSettingsOpen, companyName]);
+
+
   return (
     <header className="bg-card border-b sticky top-0 z-40 shadow-sm">
       <div className="container mx-auto px-4 h-16 flex items-center justify-between">
         <Link href="/" className="text-2xl font-headline font-bold text-primary hover:opacity-80 transition-opacity">
-          LorvenPOS
+          {companyName}
         </Link>
         <nav className="flex items-center space-x-1 sm:space-x-2">
           {navLinks.map(link => (
@@ -55,14 +83,47 @@ export function AppHeader() {
                     {cartItemCount}
                   </span>
                 )}
-                 <span className="sr-only">View Cart ({getActiveSaleName()}) and Checkout</span>
+                 <span className="sr-only">View Cart (Order {getActiveSaleName()}) and Checkout</span>
               </Link>
             </Button>
           )}
-           <Button variant="ghost" size="sm" aria-label="Settings" className="relative"> {/* size="icon" for mobile can be added if preferred */}
-            <Settings className="h-5 w-5 text-primary" />
-            <span className="sr-only">Settings</span>
-          </Button>
+           <Sheet open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="Settings" className="relative">
+                <Settings className="h-5 w-5 text-primary" />
+                <span className="sr-only">Settings</span>
+              </Button>
+            </SheetTrigger>
+            <SheetContent>
+              <SheetHeader>
+                <SheetTitle>Application Settings</SheetTitle>
+                <SheetDescription>
+                  Manage your application preferences here. Changes are saved automatically.
+                </SheetDescription>
+              </SheetHeader>
+              <div className="grid gap-4 py-4">
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label htmlFor="company-name-input" className="text-right col-span-1">
+                    Company Name
+                  </Label>
+                  <Input
+                    id="company-name-input"
+                    value={tempCompanyName}
+                    onChange={handleCompanyNameChange}
+                    onBlur={handleSaveCompanyName} // Save when input loses focus
+                    className="col-span-3"
+                    placeholder="Your Company LLC"
+                  />
+                </div>
+              </div>
+              <SheetFooter>
+                {/* <Button onClick={handleSaveCompanyName}>Save Changes</Button> */}
+                 <p className="text-xs text-muted-foreground">
+                    Changes to company name are saved when you click away or close this panel.
+                  </p>
+              </SheetFooter>
+            </SheetContent>
+          </Sheet>
         </nav>
       </div>
     </header>

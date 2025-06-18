@@ -10,11 +10,11 @@ import { Printer, Hash } from 'lucide-react';
 import Image from 'next/image';
 
 export function BillPreview() {
-  const { cart, formatCurrency, getActiveSaleName } = usePos(); 
+  const { cart, formatCurrency, getActiveSaleName, companyName } = usePos(); 
   
   const itemsToDisplay = cart; 
-  const activeSaleDisplayName = getActiveSaleName(); // This will be "100", "101", etc.
-  const currentSaleDisplayId = activeSaleDisplayName; // Use the sale name as the display ID
+  const activeSaleDisplayName = getActiveSaleName(); 
+  const currentSaleDisplayId = activeSaleDisplayName; 
 
   const subtotal = itemsToDisplay.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const taxRate = 0.08; 
@@ -25,10 +25,10 @@ export function BillPreview() {
     return (
       <Card className="w-full max-w-lg mx-auto">
         <CardHeader>
-          <CardTitle className="text-center text-primary">No Items in Sale {activeSaleDisplayName}</CardTitle>
+          <CardTitle className="text-center text-primary">No Items in Order {activeSaleDisplayName}</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-center text-muted-foreground">Your current sale is empty. Add items to preview the bill.</p>
+          <p className="text-center text-muted-foreground">Your current order is empty. Add items to preview the bill.</p>
         </CardContent>
       </Card>
     );
@@ -45,11 +45,11 @@ export function BillPreview() {
       <CardHeader className="text-center bg-muted/20 p-6">
         <div className="flex items-center justify-center mb-2">
           <Printer className="h-10 w-10 text-primary mr-3" />
-          <h1 className="text-3xl font-headline font-bold text-primary">LorvenPOS</h1>
+          <h1 className="text-3xl font-headline font-bold text-primary">{companyName}</h1>
         </div>
-        <p className="text-sm text-muted-foreground">Sale Receipt for: {activeSaleDisplayName}</p>
+        <p className="text-sm text-muted-foreground">Sale Receipt for: Order {activeSaleDisplayName}</p>
         <p className="text-xs text-muted-foreground mt-1">Date: {new Date().toLocaleString()}</p>
-        <p className="text-xs text-muted-foreground">Sale ID: {currentSaleDisplayId}</p>
+        <p className="text-xs text-muted-foreground">Order ID (Ref): {currentSaleDisplayId}</p>
       </CardHeader>
       <CardContent className="p-6">
         <ScrollArea className="h-[300px] mb-4 pr-3">
