@@ -1,3 +1,4 @@
+
 "use client";
 
 import { usePos } from '@/context/PosContext';
@@ -58,6 +59,7 @@ export function Cart() {
               </div>
               <Input
                 type="number"
+                inputMode="numeric" 
                 aria-label={`Quantity for ${item.name}`}
                 value={item.quantity}
                 onChange={(e) => updateCartItemQuantity(item.id, parseInt(e.target.value))}
@@ -90,3 +92,4 @@ export function Cart() {
     </div>
   );
 }
+
