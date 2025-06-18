@@ -8,11 +8,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
-import { Save, Settings, Building, Palette } from 'lucide-react';
+import { Save, Settings, Building, Palette, Receipt } from 'lucide-react'; // Added Receipt
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import type { ThemeSetting } from '@/types';
 
-type SettingSection = "companyName" | "appearance";
+type SettingSection = "companyName" | "appearance" | "billing"; // Added billing
 
 export default function SettingsPage() {
   const { companyName, setCompanyName, theme, setTheme } = usePos();
@@ -34,6 +34,7 @@ export default function SettingsPage() {
   const settingSections: { id: SettingSection; label: string; icon: React.ElementType }[] = [
     { id: "companyName", label: "Company Info", icon: Building },
     { id: "appearance", label: "Appearance", icon: Palette },
+    { id: "billing", label: "Billing", icon: Receipt }, // Added Billing section
   ];
 
   return (
@@ -142,6 +143,25 @@ export default function SettingsPage() {
                   </div>
                 </CardContent>
                  {/* No explicit save button for theme as it applies on change */}
+              </Card>
+            )}
+
+            {activeSection === "billing" && (
+              <Card className="w-full shadow-xl">
+                <CardHeader>
+                  <CardTitle className="text-2xl font-headline text-primary flex items-center">
+                    <Receipt className="mr-2 h-6 w-6" />
+                    Billing Settings
+                  </CardTitle>
+                  <CardDescription>
+                    Manage your subscription, payment methods, and view invoices. (Placeholder)
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6 pt-6">
+                  <p className="text-muted-foreground">
+                    Billing settings and features will be available here in a future update.
+                  </p>
+                </CardContent>
               </Card>
             )}
           </div>
