@@ -75,4 +75,11 @@ export interface PosContextType {
   // Theme Setting
   theme: ThemeSetting;
   setTheme: (theme: ThemeSetting) => void;
+
+  // Tax Settings
+  isTaxEnabled: boolean;
+  setIsTaxEnabled: (enabled: boolean) => void;
+  taxRate: number; // Stored as a decimal, e.g., 0.08 for 8%
+  setTaxRate: (rate: number) => void;
 }
+

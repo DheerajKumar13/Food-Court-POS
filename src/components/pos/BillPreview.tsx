@@ -9,15 +9,18 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Printer, Hash } from 'lucide-react';
 
 export function BillPreview() {
-  const { cart, formatCurrency, getActiveSaleName, companyName } = usePos(); 
+  const { cart, formatCurrency, getActiveSaleName, companyName, isTaxEnabled, taxRate } = usePos(); 
   
   const itemsToDisplay = cart; 
   const activeSaleDisplayName = getActiveSaleName(); 
   const currentSaleDisplayId = activeSaleDisplayName; 
 
   const subtotal = itemsToDisplay.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const taxRate = 0.08; 
-  const taxAmount = subtotal * taxRate;
+  
+  let taxAmount = 0;
+  if (isTaxEnabled) {
+    taxAmount = subtotal * taxRate;
+  }
   const totalAmount = subtotal + taxAmount;
 
   if (itemsToDisplay.length === 0) {
@@ -77,10 +80,12 @@ export function BillPreview() {
             <span>Subtotal:</span>
             <span>{formatCurrency(subtotal)}</span>
           </div>
-          <div className="flex justify-between">
-            <span>Tax ({ (taxRate * 100).toFixed(0) }%):</span>
-            <span>{formatCurrency(taxAmount)}</span>
-          </div>
+          {isTaxEnabled && (
+            <div className="flex justify-between">
+              <span>Tax ({ (taxRate * 100).toFixed(2) }%):</span>
+              <span>{formatCurrency(taxAmount)}</span>
+            </div>
+          )}
           <Separator className="my-2" />
           <div className="flex justify-between font-bold text-lg text-primary">
             <span>Total Amount:</span>
@@ -123,3 +128,4 @@ export function BillPreview() {
     </Card>
   );
 }
+

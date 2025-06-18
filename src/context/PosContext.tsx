@@ -11,7 +11,11 @@ const PosContext = createContext<PosContextType | undefined>(undefined);
 
 const COMPANY_NAME_STORAGE_KEY = 'lorvenPosCompanyName';
 const THEME_STORAGE_KEY = 'lorvenPosTheme';
+const IS_TAX_ENABLED_STORAGE_KEY = 'lorvenPosIsTaxEnabled';
+const TAX_RATE_STORAGE_KEY = 'lorvenPosTaxRate';
+
 const DEFAULT_COMPANY_NAME = 'LorvenPOS';
+const DEFAULT_TAX_RATE = 0.08; // 8%
 
 export const PosProvider = ({ children }: { children: ReactNode }) => {
   const [items, setItems] = useState<Item[]>(MOCK_ITEMS);
@@ -23,6 +27,9 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
   const [companyName, setCompanyNameState] = useState<string>(DEFAULT_COMPANY_NAME);
   const [theme, setThemeState] = useState<ThemeSetting>('system');
+  const [isTaxEnabled, setIsTaxEnabledState] = useState<boolean>(false); // Default tax to off
+  const [taxRate, setTaxRateState] = useState<number>(DEFAULT_TAX_RATE);
+
 
   // Effect for Company Name
   useEffect(() => {
@@ -38,7 +45,21 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     if (storedTheme && ['light', 'dark', 'system'].includes(storedTheme)) {
       setThemeState(storedTheme);
     }
-    // Initial application of theme is handled by the theme-specific useEffect below
+  }, []);
+
+  // Effect for Tax Settings
+  useEffect(() => {
+    const storedIsTaxEnabled = localStorage.getItem(IS_TAX_ENABLED_STORAGE_KEY);
+    if (storedIsTaxEnabled !== null) {
+      setIsTaxEnabledState(JSON.parse(storedIsTaxEnabled));
+    }
+    const storedTaxRate = localStorage.getItem(TAX_RATE_STORAGE_KEY);
+    if (storedTaxRate !== null) {
+      const rate = parseFloat(storedTaxRate);
+      if (!isNaN(rate)) {
+        setTaxRateState(rate);
+      }
+    }
   }, []);
 
 
@@ -64,7 +85,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
       }
     };
   
-    updateTheme(); // Apply theme on initial load or when theme state changes
+    updateTheme(); 
   
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     const systemThemeChangeHandler = () => {
@@ -92,6 +113,23 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     setThemeState(newTheme);
     localStorage.setItem(THEME_STORAGE_KEY, newTheme);
     toast({ title: "Theme Updated", description: `Theme set to ${newTheme.charAt(0).toUpperCase() + newTheme.slice(1)}.` });
+  }, [toast]);
+
+  const setIsTaxEnabled = useCallback((enabled: boolean) => {
+    setIsTaxEnabledState(enabled);
+    localStorage.setItem(IS_TAX_ENABLED_STORAGE_KEY, JSON.stringify(enabled));
+    toast({ title: "Tax Setting Updated", description: `Sales tax ${enabled ? 'enabled' : 'disabled'}.` });
+  }, [toast]);
+
+  const setTaxRate = useCallback((rate: number) => {
+    // Assuming rate is passed as decimal, e.g., 0.08 for 8%
+    if (isNaN(rate) || rate < 0 || rate > 1) {
+        toast({ variant: "destructive", title: "Invalid Tax Rate", description: "Rate must be between 0 and 1 (e.g., 0.08 for 8%)." });
+        return;
+    }
+    setTaxRateState(rate);
+    localStorage.setItem(TAX_RATE_STORAGE_KEY, rate.toString());
+    toast({ title: "Tax Rate Updated", description: `Sales tax rate set to ${(rate * 100).toFixed(2)}%.` });
   }, [toast]);
 
 
@@ -414,6 +452,10 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         setCompanyName,
         theme,
         setTheme,
+        isTaxEnabled,
+        setIsTaxEnabled,
+        taxRate,
+        setTaxRate,
       }}
     >
       {children}
@@ -428,3 +470,4 @@ export const usePos = (): PosContextType => {
   }
   return context;
 };
+

@@ -8,20 +8,32 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
-import { Save, Settings, Building, Palette, Receipt } from 'lucide-react'; // Added Receipt
+import { Save, Settings, Building, Palette, Receipt, Percent } from 'lucide-react';
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Switch } from "@/components/ui/switch";
 import type { ThemeSetting } from '@/types';
 
-type SettingSection = "companyName" | "appearance" | "billing"; // Added billing
+type SettingSection = "companyName" | "appearance" | "billing";
 
 export default function SettingsPage() {
-  const { companyName, setCompanyName, theme, setTheme } = usePos();
+  const { 
+    companyName, setCompanyName, 
+    theme, setTheme,
+    isTaxEnabled, setIsTaxEnabled,
+    taxRate, setTaxRate
+  } = usePos();
+
   const [currentCompanyName, setCurrentCompanyName] = useState(companyName);
   const [activeSection, setActiveSection] = useState<SettingSection>("companyName");
+  const [currentTaxRatePercentage, setCurrentTaxRatePercentage] = useState<string>((taxRate * 100).toFixed(2));
 
   useEffect(() => {
     setCurrentCompanyName(companyName);
   }, [companyName]);
+
+  useEffect(() => {
+    setCurrentTaxRatePercentage((taxRate * 100).toFixed(2));
+  }, [taxRate]);
 
   const handleSaveCompanyName = () => {
     setCompanyName(currentCompanyName);
@@ -31,10 +43,34 @@ export default function SettingsPage() {
     setTheme(newTheme);
   };
 
+  const handleTaxRateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newPercentageStr = e.target.value;
+    setCurrentTaxRatePercentage(newPercentageStr);
+    const newPercentageNum = parseFloat(newPercentageStr);
+    if (!isNaN(newPercentageNum) && newPercentageNum >= 0 && newPercentageNum <= 100) {
+      setTaxRate(newPercentageNum / 100);
+    } else if (newPercentageStr === "") {
+      // Allow clearing the input, effectively setting rate to 0 or prompting for valid input
+      // For now, if cleared, we might want to reflect an error or set a default in context if needed
+    }
+  };
+  
+  const handleTaxRateBlur = () => {
+    const newPercentageNum = parseFloat(currentTaxRatePercentage);
+    if (isNaN(newPercentageNum) || newPercentageNum < 0 || newPercentageNum > 100) {
+      // Revert to the context's taxRate if input is invalid
+      setCurrentTaxRatePercentage((taxRate * 100).toFixed(2));
+    } else {
+      // Ensure context is updated with the potentially valid blurred value
+      setTaxRate(newPercentageNum / 100);
+    }
+  };
+
+
   const settingSections: { id: SettingSection; label: string; icon: React.ElementType }[] = [
     { id: "companyName", label: "Company Info", icon: Building },
     { id: "appearance", label: "Appearance", icon: Palette },
-    { id: "billing", label: "Billing", icon: Receipt }, // Added Billing section
+    { id: "billing", label: "Billing & Tax", icon: Receipt },
   ];
 
   return (
@@ -42,7 +78,6 @@ export default function SettingsPage() {
       <AppHeader />
       <main className="flex-grow container mx-auto px-4 py-8">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
-          {/* Left Navigation Panel */}
           <div className="md:col-span-3">
             <Card className="sticky top-24 shadow-lg">
               <CardHeader>
@@ -69,8 +104,7 @@ export default function SettingsPage() {
             </Card>
           </div>
 
-          {/* Right Content Panel */}
-          <div className="md:col-span-9">
+          <div className="md:col-span-9 space-y-8">
             {activeSection === "companyName" && (
               <Card className="w-full shadow-xl">
                 <CardHeader>
@@ -142,27 +176,69 @@ export default function SettingsPage() {
                     </p>
                   </div>
                 </CardContent>
-                 {/* No explicit save button for theme as it applies on change */}
               </Card>
             )}
 
             {activeSection === "billing" && (
-              <Card className="w-full shadow-xl">
-                <CardHeader>
-                  <CardTitle className="text-2xl font-headline text-primary flex items-center">
-                    <Receipt className="mr-2 h-6 w-6" />
-                    Billing Settings
-                  </CardTitle>
-                  <CardDescription>
-                    Manage your subscription, payment methods, and view invoices. (Placeholder)
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-6 pt-6">
-                  <p className="text-muted-foreground">
-                    Billing settings and features will be available here in a future update.
-                  </p>
-                </CardContent>
-              </Card>
+              <>
+                <Card className="w-full shadow-xl">
+                  <CardHeader>
+                    <CardTitle className="text-2xl font-headline text-primary flex items-center">
+                      <Percent className="mr-2 h-6 w-6" />
+                      Tax Settings
+                    </CardTitle>
+                    <CardDescription>
+                      Configure sales tax for your transactions.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-6 pt-6">
+                    <div className="flex items-center space-x-2">
+                      <Switch
+                        id="tax-enable-switch"
+                        checked={isTaxEnabled}
+                        onCheckedChange={setIsTaxEnabled}
+                      />
+                      <Label htmlFor="tax-enable-switch" className="text-base">Enable Sales Tax</Label>
+                    </div>
+                    {isTaxEnabled && (
+                      <div className="space-y-2 pl-8">
+                        <Label htmlFor="tax-rate-input" className="text-base">
+                          Tax Rate (%)
+                        </Label>
+                        <Input
+                          id="tax-rate-input"
+                          type="number"
+                          value={currentTaxRatePercentage}
+                          onChange={handleTaxRateChange}
+                          onBlur={handleTaxRateBlur}
+                          placeholder="e.g., 8.00"
+                          className="text-base w-32"
+                          min="0"
+                          step="0.01"
+                        />
+                         <FormMessage /> 
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+                
+                <Card className="w-full shadow-xl">
+                  <CardHeader>
+                    <CardTitle className="text-2xl font-headline text-primary flex items-center">
+                      <Receipt className="mr-2 h-6 w-6" />
+                      Subscription & Invoices (Placeholder)
+                    </CardTitle>
+                    <CardDescription>
+                      Manage your subscription, payment methods, and view invoices.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-6 pt-6">
+                    <p className="text-muted-foreground">
+                      Subscription management and invoice history will be available here in a future update.
+                    </p>
+                  </CardContent>
+                </Card>
+              </>
             )}
           </div>
         </div>
@@ -170,3 +246,10 @@ export default function SettingsPage() {
     </div>
   );
 }
+
+// Minimal FormMessage component to prevent errors if tax rate input becomes invalid
+// In a real scenario, you'd use the one from "@/components/ui/form" with react-hook-form
+const FormMessage = ({ children }: { children?: React.ReactNode }) => {
+  if (!children) return null;
+  return <p className="text-sm font-medium text-destructive">{children}</p>;
+};
