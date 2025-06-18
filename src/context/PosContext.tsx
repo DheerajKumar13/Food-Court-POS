@@ -82,12 +82,12 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
   const formatCurrency = (amount: number): string => {
     if (typeof amount !== 'number' || isNaN(amount)) {
-      return '₹0.00';
+        return '₹0.00';
     }
     // Manually prepend Rupee symbol, use toLocaleString for number formatting
     const numberPart = amount.toLocaleString('en-IN', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
     });
     return `₹${numberPart}`;
   };

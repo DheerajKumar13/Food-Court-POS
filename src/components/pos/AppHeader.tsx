@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { usePos } from '@/context/PosContext';
 import { Home, PackagePlus, Edit3, BarChart3, ShoppingCart, Tags, Settings } from 'lucide-react';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react'; // Keep useEffect and useState if needed by other parts or future additions
+import { useEffect, useState } from 'react';
 
 export function AppHeader() {
   const { cart, getActiveSaleName, companyName } = usePos();
@@ -20,7 +20,6 @@ export function AppHeader() {
     { href: "/categories/new", label: "Create Category", icon: Tags },
     { href: "/items/edit", label: "Edit Item", icon: Edit3 },
     { href: "/reports/sales", label: "Sale Report", icon: BarChart3 },
-    // Settings link removed from here, will be a dedicated icon button
   ];
 
   return (
