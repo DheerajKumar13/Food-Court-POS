@@ -44,7 +44,7 @@ export function ItemDisplay() {
           >
             <div className="flex-grow min-w-0">
               <p className="font-semibold text-card-foreground truncate" title={item.name}>{item.name}</p>
-              <p className="text-sm text-primary flex items-center">
+              <p className="text-sm text-primary">
                 {formatCurrency(item.price)}
               </p>
             </div>

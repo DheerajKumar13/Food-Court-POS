@@ -11,7 +11,7 @@ import { usePos } from '@/context/PosContext';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { BarChart3, FileText, ShoppingBag, Download, CalendarDays, XCircle, BarChartHorizontal } from 'lucide-react';
+import { BarChart3, FileText, Download, CalendarDays, XCircle, BarChartHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ClientFormattedDate } from '@/components/utils/ClientFormattedDate';
 
@@ -256,7 +256,7 @@ export default function SalesReportPage() {
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
-                  <ShoppingBag className="h-4 w-4 text-muted-foreground" /> {/* Replaced DollarSign with ShoppingBag for consistency, as actual currency symbol is in text */}
+                  {/* ShoppingBag icon removed */}
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-bold">{formatCurrency(totalRevenue)}</div>
@@ -265,7 +265,7 @@ export default function SalesReportPage() {
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Total Sales</CardTitle>
-                  <ShoppingBag className="h-4 w-4 text-muted-foreground" />
+                  {/* ShoppingBag icon removed */}
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-bold">{totalSalesCount}</div>
@@ -274,7 +274,7 @@ export default function SalesReportPage() {
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Avg. Sale Value</CardTitle>
-                   <ShoppingBag className="h-4 w-4 text-muted-foreground" /> {/* Replaced DollarSign with ShoppingBag */}
+                   {/* ShoppingBag icon removed */}
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-bold">{formatCurrency(averageSaleValue)}</div>
