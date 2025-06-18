@@ -4,12 +4,12 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { usePos } from '@/context/PosContext';
-import { Home, PackagePlus, Edit3, BarChart3, ShoppingCart, Tags } from 'lucide-react';
+import { Home, PackagePlus, Edit3, BarChart3, ShoppingCart, Tags, Settings } from 'lucide-react'; // Added Settings
 import { usePathname } from 'next/navigation';
 
 
 export function AppHeader() {
-  const { cart, getActiveSaleName } = usePos(); // Removed unused sales management functions/state
+  const { cart, getActiveSaleName } = usePos();
   const pathname = usePathname();
 
   const cartItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -45,8 +45,6 @@ export function AppHeader() {
                </Link>
              </Button>
           ))}
-
-          {/* Pending Sales Dropdown removed from here */}
           
            {pathname !== '/payment' && (
             <Button variant="ghost" size="sm" asChild className="relative">
@@ -61,10 +59,12 @@ export function AppHeader() {
               </Link>
             </Button>
           )}
+           <Button variant="ghost" size="sm" aria-label="Settings" className="relative"> {/* size="icon" for mobile can be added if preferred */}
+            <Settings className="h-5 w-5 text-primary" />
+            <span className="sr-only">Settings</span>
+          </Button>
         </nav>
       </div>
-
-      {/* Rename Sale Dialog removed from here, it's now in Cart.tsx if needed locally or via context */}
     </header>
   );
 }
