@@ -8,16 +8,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
-import { Save, Settings, Building } from 'lucide-react'; // Added Building icon
-import { useToast } from '@/hooks/use-toast';
+import { Save, Settings, Building, Palette } from 'lucide-react';
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import type { ThemeSetting } from '@/types';
 
-type SettingSection = "companyName" | "appearance" | "integrations"; // Add more as needed
+type SettingSection = "companyName" | "appearance";
 
 export default function SettingsPage() {
-  const { companyName, setCompanyName } = usePos();
+  const { companyName, setCompanyName, theme, setTheme } = usePos();
   const [currentCompanyName, setCurrentCompanyName] = useState(companyName);
   const [activeSection, setActiveSection] = useState<SettingSection>("companyName");
-  const { toast } = useToast();
 
   useEffect(() => {
     setCurrentCompanyName(companyName);
@@ -25,14 +25,15 @@ export default function SettingsPage() {
 
   const handleSaveCompanyName = () => {
     setCompanyName(currentCompanyName);
-    // Toast is handled by setCompanyName in context
+  };
+
+  const handleThemeChange = (newTheme: ThemeSetting) => {
+    setTheme(newTheme);
   };
 
   const settingSections: { id: SettingSection; label: string; icon: React.ElementType }[] = [
-    { id: "companyName", label: "Company Name", icon: Building },
-    // Future sections can be added here:
-    // { id: "appearance", label: "Appearance", icon: Palette },
-    // { id: "integrations", label: "Integrations", icon: LinkIcon },
+    { id: "companyName", label: "Company Info", icon: Building },
+    { id: "appearance", label: "Appearance", icon: Palette },
   ];
 
   return (
@@ -77,7 +78,7 @@ export default function SettingsPage() {
                     Company Information
                   </CardTitle>
                   <CardDescription>
-                    Manage your company's name and details.
+                    Manage your company's name. This will appear in the header and on receipts.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6 pt-6">
@@ -92,9 +93,6 @@ export default function SettingsPage() {
                       placeholder="Your Company LLC"
                       className="text-base"
                     />
-                    <p className="text-xs text-muted-foreground">
-                      This name will appear in the header and on printed receipts.
-                    </p>
                   </div>
                 </CardContent>
                 <CardFooter>
@@ -105,8 +103,47 @@ export default function SettingsPage() {
                 </CardFooter>
               </Card>
             )}
-            {/* Add more conditional rendering for other sections here */}
-            {/* e.g., activeSection === "appearance" && <AppearanceSettingsCard /> */}
+
+            {activeSection === "appearance" && (
+              <Card className="w-full shadow-xl">
+                <CardHeader>
+                  <CardTitle className="text-2xl font-headline text-primary flex items-center">
+                    <Palette className="mr-2 h-6 w-6" />
+                    Appearance Settings
+                  </CardTitle>
+                  <CardDescription>
+                    Choose how LorvenPOS looks. Your preference is saved automatically.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6 pt-6">
+                  <div className="space-y-2">
+                    <Label className="text-base">Theme Mode</Label>
+                    <RadioGroup
+                      value={theme}
+                      onValueChange={(value) => handleThemeChange(value as ThemeSetting)}
+                      className="mt-2 space-y-2"
+                    >
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="light" id="theme-light" />
+                        <Label htmlFor="theme-light" className="font-normal">Light</Label>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="dark" id="theme-dark" />
+                        <Label htmlFor="theme-dark" className="font-normal">Dark</Label>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="system" id="theme-system" />
+                        <Label htmlFor="theme-system" className="font-normal">System Default</Label>
+                      </div>
+                    </RadioGroup>
+                    <p className="text-xs text-muted-foreground pt-2">
+                      Selecting "System" will automatically match your operating system's theme.
+                    </p>
+                  </div>
+                </CardContent>
+                 {/* No explicit save button for theme as it applies on change */}
+              </Card>
+            )}
           </div>
         </div>
       </main>

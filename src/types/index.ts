@@ -35,6 +35,8 @@ export interface PendingSale {
   createdAt: string; // ISO string date
 }
 
+export type ThemeSetting = 'light' | 'dark' | 'system';
+
 export interface PosContextType {
   items: Item[];
   categories: Category[];
@@ -69,4 +71,8 @@ export interface PosContextType {
   // Company Name Setting
   companyName: string;
   setCompanyName: (name: string) => void;
+
+  // Theme Setting
+  theme: ThemeSetting;
+  setTheme: (theme: ThemeSetting) => void;
 }

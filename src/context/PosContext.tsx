@@ -1,7 +1,7 @@
 
 "use client";
 
-import type { Item, Category, CartItem, Sale, PosContextType, PendingSale } from '@/types';
+import type { Item, Category, CartItem, Sale, PosContextType, PendingSale, ThemeSetting } from '@/types';
 import { MOCK_CATEGORIES, MOCK_ITEMS, MOCK_INITIAL_SALES_HISTORY } from '@/lib/mock-data';
 import React, { createContext, useContext, useState, ReactNode, useCallback, useMemo, useEffect, useRef } from 'react';
 import { useToast } from "@/hooks/use-toast";
@@ -10,6 +10,7 @@ import { v4 as uuidv4 } from 'uuid'; // For generating unique IDs
 const PosContext = createContext<PosContextType | undefined>(undefined);
 
 const COMPANY_NAME_STORAGE_KEY = 'lorvenPosCompanyName';
+const THEME_STORAGE_KEY = 'lorvenPosTheme';
 const DEFAULT_COMPANY_NAME = 'LorvenPOS';
 
 export const PosProvider = ({ children }: { children: ReactNode }) => {
@@ -21,13 +22,64 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const { toast } = useToast();
 
   const [companyName, setCompanyNameState] = useState<string>(DEFAULT_COMPANY_NAME);
+  const [theme, setThemeState] = useState<ThemeSetting>('system');
 
+  // Effect for Company Name
   useEffect(() => {
     const storedCompanyName = localStorage.getItem(COMPANY_NAME_STORAGE_KEY);
     if (storedCompanyName) {
       setCompanyNameState(storedCompanyName);
     }
   }, []);
+
+  // Effect for Theme
+   useEffect(() => {
+    const storedTheme = localStorage.getItem(THEME_STORAGE_KEY) as ThemeSetting | null;
+    if (storedTheme && ['light', 'dark', 'system'].includes(storedTheme)) {
+      setThemeState(storedTheme);
+    }
+    // Initial application of theme is handled by the theme-specific useEffect below
+  }, []);
+
+
+  useEffect(() => {
+    const root = window.document.documentElement;
+  
+    const applyThemeClasses = (effectiveTheme: 'light' | 'dark') => {
+      root.classList.remove('light', 'dark');
+      root.classList.add(effectiveTheme);
+    };
+  
+    const updateTheme = () => {
+      if (theme === 'light') {
+        applyThemeClasses('light');
+      } else if (theme === 'dark') {
+        applyThemeClasses('dark');
+      } else { // theme === 'system'
+        if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          applyThemeClasses('dark');
+        } else {
+          applyThemeClasses('light');
+        }
+      }
+    };
+  
+    updateTheme(); // Apply theme on initial load or when theme state changes
+  
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const systemThemeChangeHandler = () => {
+      if (theme === 'system') {
+        updateTheme();
+      }
+    };
+  
+    mediaQuery.addEventListener('change', systemThemeChangeHandler);
+  
+    return () => {
+      mediaQuery.removeEventListener('change', systemThemeChangeHandler);
+    };
+  }, [theme]);
+
 
   const setCompanyName = useCallback((name: string) => {
     const newName = name.trim() === "" ? DEFAULT_COMPANY_NAME : name;
@@ -36,10 +88,15 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     toast({ title: "Company Name Updated", description: `Set to ${newName}` });
   }, [toast]);
 
+  const setTheme = useCallback((newTheme: ThemeSetting) => {
+    setThemeState(newTheme);
+    localStorage.setItem(THEME_STORAGE_KEY, newTheme);
+    toast({ title: "Theme Updated", description: `Theme set to ${newTheme.charAt(0).toUpperCase() + newTheme.slice(1)}.` });
+  }, [toast]);
 
-  const saleNameCounterRef = useRef(100); // Start counter at 100
 
-  // Multi-sale state
+  const saleNameCounterRef = useRef(100); 
+
   const [pendingSales, setPendingSales] = useState<PendingSale[]>(() => {
     const initialSaleName = saleNameCounterRef.current.toString();
     saleNameCounterRef.current++; 
@@ -84,7 +141,6 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     if (typeof amount !== 'number' || isNaN(amount)) {
         return '₹0.00';
     }
-    // Manually prepend Rupee symbol, use toLocaleString for number formatting
     const numberPart = amount.toLocaleString('en-IN', {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
@@ -356,6 +412,8 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         getActiveSaleName,
         companyName,
         setCompanyName,
+        theme,
+        setTheme,
       }}
     >
       {children}
@@ -370,4 +428,3 @@ export const usePos = (): PosContextType => {
   }
   return context;
 };
-
