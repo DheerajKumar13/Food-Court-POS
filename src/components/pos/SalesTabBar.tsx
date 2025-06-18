@@ -16,7 +16,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Plus, X, Edit2 } from 'lucide-react';
+import { Plus, X } from 'lucide-react'; // Removed Edit2
 import { cn } from '@/lib/utils';
 
 export function SalesTabBar() {
@@ -26,20 +26,13 @@ export function SalesTabBar() {
     startNewSale,
     switchToSale,
     deletePendingSale,
-    renamePendingSale,
+    // renamePendingSale, // renamePendingSale is still in context if needed elsewhere
   } = usePos();
 
-  const [saleToRename, setSaleToRename] = useState<{ id: string, currentName: string } | null>(null);
-  const [newSaleNameInput, setNewSaleNameInput] = useState('');
+  // Removed state for renaming: saleToRename, newSaleNameInput
   const [saleToDelete, setSaleToDelete] = useState<string | null>(null);
 
-  const handleRenameSaleSubmit = () => {
-    if (saleToRename && newSaleNameInput.trim()) {
-      renamePendingSale(saleToRename.id, newSaleNameInput.trim());
-      setSaleToRename(null);
-      setNewSaleNameInput('');
-    }
-  };
+  // Removed handleRenameSaleSubmit
 
   const handleDeleteSaleSubmit = () => {
     if (saleToDelete) {
@@ -72,23 +65,10 @@ export function SalesTabBar() {
               onClick={() => switchToSale(sale.id)}
               title={sale.name}
             >
-              {sale.name}
+              {sale.name} {/* This will now display "Order X" */}
             </Button>
             
-            {/* Edit Button */}
-            <Button
-              variant="ghost"
-              size="icon"
-              className={cn(
-                "h-8 w-8 opacity-60 group-hover:opacity-100",
-                 sale.id === activeSaleId ? "text-primary" : "text-muted-foreground hover:text-foreground"
-              )}
-              onClick={() => { setSaleToRename({ id: sale.id, currentName: sale.name }); setNewSaleNameInput(sale.name); }}
-              disabled={pendingSales.length <= 1 && sale.id === activeSaleId && sale.items.length === 0 && !pendingSales.some(s => s.id !== sale.id)} // More specific disable condition for single empty tab
-              aria-label={`Rename sale ${sale.name}`}
-            >
-              <Edit2 className="h-3 w-3" />
-            </Button>
+            {/* Edit Button and AlertDialog for rename REMOVED */}
 
             {/* Close Button */}
             <AlertDialog>
@@ -102,7 +82,7 @@ export function SalesTabBar() {
                   )}
                   onClick={(e) => { e.stopPropagation(); if (pendingSales.length > 1) setSaleToDelete(sale.id);}}
                   disabled={pendingSales.length <= 1}
-                  aria-label={`Delete sale ${sale.name}`}
+                  aria-label={`Delete order ${sale.name}`}
                 >
                   <X className="h-4 w-4" />
                 </Button>
@@ -110,7 +90,7 @@ export function SalesTabBar() {
               {saleToDelete === sale.id && (
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>Confirm Delete Sale</AlertDialogTitle>
+                    <AlertDialogTitle>Confirm Delete Order</AlertDialogTitle>
                     <AlertDialogDescription>
                       Are you sure you want to discard "{sale.name}"? This action cannot be undone.
                     </AlertDialogDescription>
@@ -118,7 +98,7 @@ export function SalesTabBar() {
                   <AlertDialogFooter>
                     <AlertDialogCancel onClick={(e) => {e.stopPropagation(); setSaleToDelete(null);}}>Cancel</AlertDialogCancel>
                     <AlertDialogAction onClick={(e) => {e.stopPropagation(); handleDeleteSaleSubmit();}} className="bg-destructive hover:bg-destructive/90">
-                      Delete Sale
+                      Delete Order
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
@@ -131,36 +111,14 @@ export function SalesTabBar() {
           size="sm"
           className="h-10 w-10 p-0 flex-shrink-0 border-dashed hover:border-primary"
           onClick={startNewSale}
-          aria-label="Start new sale"
+          aria-label="Start new order"
         >
           <Plus className="h-5 w-5" />
         </Button>
       </div>
 
-      {/* Rename Sale Dialog */}
-      {saleToRename && (
-       <AlertDialog open={!!saleToRename} onOpenChange={() => { setSaleToRename(null); setNewSaleNameInput(''); }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Rename Sale</AlertDialogTitle>
-            <AlertDialogDescription>
-              Enter a new name for "{saleToRename.currentName}".
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <Input
-            value={newSaleNameInput}
-            onChange={(e) => setNewSaleNameInput(e.target.value)}
-            placeholder="New sale name"
-            className="my-4"
-            onKeyDown={(e) => { if (e.key === 'Enter') handleRenameSaleSubmit();}}
-          />
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleRenameSaleSubmit}>Save Name</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      )}
+      {/* Rename Sale Dialog REMOVED */}
     </div>
   );
 }
+

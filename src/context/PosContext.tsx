@@ -20,7 +20,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   // Multi-sale state
   const [pendingSales, setPendingSales] = useState<PendingSale[]>(() => {
     const initialSaleId = `SALE-${uuidv4().substring(0, 8).toUpperCase()}`;
-    return [{ id: initialSaleId, name: 'Sale 1', items: [], createdAt: new Date().toISOString() }];
+    return [{ id: initialSaleId, name: 'Order 1', items: [], createdAt: new Date().toISOString() }];
   });
   const [activeSaleId, setActiveSaleId] = useState<string | null>(pendingSales[0].id);
   
@@ -36,20 +36,18 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
             // Active sale ID is invalid (e.g., was deleted), switch to first available or create new
             if (pendingSales.length > 0) {
                 setActiveSaleId(pendingSales[0].id);
-                // setCart(pendingSales[0].items); // This will be set in the next render cycle by this effect
             } else {
                 const newInitialSaleId = `SALE-${uuidv4().substring(0, 8).toUpperCase()}`;
-                const newSale = { id: newInitialSaleId, name: 'Sale 1', items: [], createdAt: new Date().toISOString() };
+                const newSale = { id: newInitialSaleId, name: 'Order 1', items: [], createdAt: new Date().toISOString() };
                 setPendingSales([newSale]);
                 setActiveSaleId(newSale.id);
-                // setCart([]); // This will be set in the next render cycle
             }
         }
     } else if (pendingSales.length > 0) { // No activeSaleId, but sales exist, activate the first one
         setActiveSaleId(pendingSales[0].id);
     } else { // No activeSaleId and no sales, create a default one
         const newInitialSaleId = `SALE-${uuidv4().substring(0, 8).toUpperCase()}`;
-        const newSale = { id: newInitialSaleId, name: 'Sale 1', items: [], createdAt: new Date().toISOString() };
+        const newSale = { id: newInitialSaleId, name: 'Order 1', items: [], createdAt: new Date().toISOString() };
         setPendingSales([newSale]);
         setActiveSaleId(newSale.id);
     }
@@ -60,6 +58,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     if (typeof amount !== 'number' || isNaN(amount)) {
       return '₹0.00';
     }
+    // Manually prepend '₹' and use toLocaleString for number formatting only
     const numberPart = amount.toLocaleString('en-IN', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
@@ -128,42 +127,39 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
   // --- Multi-Sale Specific Functions ---
   const getActiveSaleName = useCallback((): string => {
-    if (!activeSaleId) return "No Active Sale";
+    if (!activeSaleId) return "No Active Order";
     const currentSale = pendingSales.find(s => s.id === activeSaleId);
-    return currentSale ? currentSale.name : "Unnamed Sale";
+    return currentSale ? currentSale.name : "Unnamed Order";
   }, [activeSaleId, pendingSales]);
 
   const startNewSale = useCallback((): string => {
     const newSaleId = `SALE-${uuidv4().substring(0, 8).toUpperCase()}`;
-    let newSaleNumber = 1;
-    const saleNumbers = pendingSales
+    let newOrderNumber = 1;
+    const orderNumbers = pendingSales
         .map(s => {
-            const match = s.name.match(/^Sale (\d+)$/);
+            const match = s.name.match(/^Order (\d+)$/);
             return match ? parseInt(match[1], 10) : 0;
         })
         .filter(n => n > 0)
         .sort((a, b) => a - b);
 
-    if (saleNumbers.length > 0) {
-        newSaleNumber = saleNumbers[saleNumbers.length - 1] + 1;
+    if (orderNumbers.length > 0) {
+        newOrderNumber = orderNumbers[orderNumbers.length - 1] + 1;
     }
-    // Fallback if parsing fails or no "Sale X" names exist
-    if (newSaleNumber === 1 && pendingSales.some(s => s.name === "Sale 1")) {
-      newSaleNumber = pendingSales.length + 1; // Simple fallback
-      // More robust: find max "Sale X" or next available slot
+    
+    if (newOrderNumber === 1 && pendingSales.some(s => s.name === "Order 1")) {
        let maxNum = 0;
        pendingSales.forEach(s => {
-         const match = s.name.match(/^Sale (\d+)$/);
+         const match = s.name.match(/^Order (\d+)$/);
          if (match) {
            const num = parseInt(match[1], 10);
            if (num > maxNum) maxNum = num;
          }
        });
-       newSaleNumber = maxNum + 1;
+       newOrderNumber = maxNum + 1;
     }
 
-
-    const newSaleName = `Sale ${newSaleNumber}`;
+    const newSaleName = `Order ${newOrderNumber}`;
 
     const newSale: PendingSale = {
         id: newSaleId,
@@ -174,9 +170,8 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
     setPendingSales(prev => [...prev, newSale]);
     setActiveSaleId(newSaleId);
-    // `setCart([])` will be handled by the useEffect watching `activeSaleId`
 
-    toast({ title: "New Sale Started", description: `Switched to ${newSale.name}.` });
+    toast({ title: "New Order Started", description: `Switched to ${newSale.name}.` });
     return newSaleId;
   }, [pendingSales, toast]);
 
@@ -186,17 +181,16 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     const saleToSwitchTo = pendingSales.find(s => s.id === saleId);
     if (saleToSwitchTo) {
         setActiveSaleId(saleId);
-        // `setCart(saleToSwitchTo.items)` handled by useEffect
-        toast({ title: "Switched Sale", description: `Now viewing ${saleToSwitchTo.name}.` });
+        toast({ title: "Switched Order", description: `Now viewing ${saleToSwitchTo.name}.` });
     } else {
-        toast({ variant: "destructive", title: "Error", description: "Sale not found." });
+        toast({ variant: "destructive", title: "Error", description: "Order not found." });
     }
   }, [activeSaleId, pendingSales, toast]);
   
   const deletePendingSale = useCallback((saleIdToDelete: string) => {
     setPendingSales(prevSales => {
         if (prevSales.length <= 1) {
-            toast({ variant: "destructive", title: "Cannot Delete", description: "Cannot delete the last pending sale." });
+            toast({ variant: "destructive", title: "Cannot Delete", description: "Cannot delete the last pending order." });
             return prevSales;
         }
 
@@ -204,10 +198,9 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         const updatedSales = prevSales.filter(s => s.id !== saleIdToDelete);
 
         if (activeSaleId === saleIdToDelete) {
-            // If active sale is deleted, switch to the first available in the updated list
             setActiveSaleId(updatedSales.length > 0 ? updatedSales[0].id : null);
         }
-        toast({ title: "Sale Discarded", description: `Pending sale "${saleBeingDeleted?.name || 'Unknown'}" discarded.` });
+        toast({ title: "Order Discarded", description: `Pending order "${saleBeingDeleted?.name || 'Unknown'}" discarded.` });
         return updatedSales;
     });
   }, [activeSaleId, toast]);
@@ -216,7 +209,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const renamePendingSale = useCallback((saleIdToRename: string, newName: string) => {
     const trimmedName = newName.trim();
     if (!trimmedName) {
-        toast({ variant: "destructive", title: "Error", description: "Sale name cannot be empty." });
+        toast({ variant: "destructive", title: "Error", description: "Order name cannot be empty." });
         return;
     }
     setPendingSales(prev =>
@@ -224,7 +217,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
             sale.id === saleIdToRename ? { ...sale, name: trimmedName } : sale
         )
     );
-    toast({ title: "Sale Renamed", description: `Sale renamed to "${trimmedName}".` });
+    toast({ title: "Order Renamed", description: `Order renamed to "${trimmedName}".` });
   }, [toast]);
 
   // --- Cart Operations (now act on the active pending sale) ---
@@ -234,13 +227,12 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
             ps.id === activeSaleId ? { ...ps, items: newItemsForActiveSale } : ps
         )
     );
-    // The useEffect listening to [activeSaleId, pendingSales] will call setCart(newItemsForActiveSale)
   }, [activeSaleId]);
 
 
   const addToCart = useCallback((item: Item, quantity: number) => {
     if (!activeSaleId) {
-        toast({ variant: "destructive", title: "Error", description: "No active sale." }); return;
+        toast({ variant: "destructive", title: "Error", description: "No active order." }); return;
     }
     if (quantity <= 0) {
       toast({ variant: "destructive", title: "Invalid Quantity", description: "Quantity must be > 0." }); return;
@@ -266,9 +258,12 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const removeFromCart = useCallback((itemId: string) => {
     if (!activeSaleId) return;
     const currentActiveSaleItems = pendingSales.find(s => s.id === activeSaleId)?.items || [];
+    const itemToRemove = currentActiveSaleItems.find(cartItem => cartItem.id === itemId);
     const newItems = currentActiveSaleItems.filter(item => item.id !== itemId);
     updateActiveSaleItems(newItems);
-    toast({ title: "Item Removed", description: `Item removed from ${getActiveSaleName()}.` });
+    if (itemToRemove) {
+        toast({ title: "Item Removed", description: `${itemToRemove.name} removed from ${getActiveSaleName()}.` });
+    }
   }, [activeSaleId, pendingSales, toast, getActiveSaleName, updateActiveSaleItems]);
 
   const updateCartItemQuantity = useCallback((itemId: string, quantity: number) => {
@@ -282,7 +277,6 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         item.id === itemId ? { ...item, quantity } : item
     );
     updateActiveSaleItems(newItems);
-    // Optional: toast for quantity update
   }, [activeSaleId, pendingSales, removeFromCart, updateActiveSaleItems]);
 
   const clearCart = useCallback(() => { // Clears items of the active pending sale
@@ -293,16 +287,16 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
   const completeSale = useCallback((): string | null => {
     if (!activeSaleId) {
-        toast({ variant: "destructive", title: "Error", description: "No active sale to complete." }); return null;
+        toast({ variant: "destructive", title: "Error", description: "No active order to complete." }); return null;
     }
     const activeSaleInstance = pendingSales.find(s => s.id === activeSaleId);
     if (!activeSaleInstance || activeSaleInstance.items.length === 0) {
-      toast({ variant: "destructive", title: "Empty Cart", description: "Cannot complete sale for an empty cart." }); return null;
+      toast({ variant: "destructive", title: "Empty Cart", description: "Cannot complete order for an empty cart." }); return null;
     }
 
     const totalAmount = activeSaleInstance.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
     const newSaleRecord: Sale = {
-      id: activeSaleInstance.id, // Use pending sale ID for the record
+      id: activeSaleInstance.id, 
       items: [...activeSaleInstance.items],
       totalAmount,
       date: new Date().toISOString(),
@@ -311,22 +305,20 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     
     const completedSaleName = activeSaleInstance.name;
     
-    // Remove completed sale from pendingSales and set new active sale
     setPendingSales(prev => {
         const updatedSales = prev.filter(s => s.id !== activeSaleId);
         if (updatedSales.length > 0) {
             setActiveSaleId(updatedSales[0].id);
         } else {
-            // If no sales left, create a new default one
             const newInitialSaleId = `SALE-${uuidv4().substring(0, 8).toUpperCase()}`;
-            const newDefaultSale: PendingSale = { id: newInitialSaleId, name: 'Sale 1', items: [], createdAt: new Date().toISOString() };
+            const newDefaultSale: PendingSale = { id: newInitialSaleId, name: 'Order 1', items: [], createdAt: new Date().toISOString() };
             setActiveSaleId(newDefaultSale.id);
-            return [newDefaultSale]; // Return as new pendingSales array
+            return [newDefaultSale]; 
         }
         return updatedSales;
     });
 
-    toast({ title: "Sale Completed!", description: `${completedSaleName} recorded. Total: ${formatCurrency(totalAmount)}` });
+    toast({ title: "Order Completed!", description: `${completedSaleName} recorded. Total: ${formatCurrency(totalAmount)}` });
     return newSaleRecord.id;
   }, [activeSaleId, pendingSales, formatCurrency, toast]);
 
@@ -336,7 +328,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
       value={{
         items,
         categories,
-        cart, // This `cart` is now synced to activeSale.items
+        cart, 
         salesHistory,
         historicalSalesDataString,
         addItemToContext,
@@ -354,7 +346,6 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         hasActiveCategorySelection,
         formatCurrency,
         getItemById,
-        // Multi-sale context values
         pendingSales,
         activeSaleId,
         startNewSale,
@@ -376,3 +367,4 @@ export const usePos = (): PosContextType => {
   }
   return context;
 };
+
