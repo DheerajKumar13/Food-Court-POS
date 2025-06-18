@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { usePos } from '@/context/PosContext';
 import { Button } from '@/components/ui/button';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { Trash2, ShoppingCart, DollarSign, CreditCard, Delete, Edit } from 'lucide-react';
+import { Trash2, ShoppingCart, DollarSign, CreditCard, Delete } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
@@ -31,25 +31,27 @@ export function Cart() {
     // If selected item is removed from cart, deselect it
     if (selectedCartItem && !cart.find(item => item.id === selectedCartItem.id)) {
       setSelectedCartItem(null);
-      setNumpadInput("");
+      setNumpadInput(""); // Clear numpad if selected item is gone
     }
     // If selected item's quantity changes in context, reflect it (e.g. from elsewhere)
+    // and update numpadInput if the action is still 'qty'
     if (selectedCartItem) {
         const updatedItemInCart = cart.find(item => item.id === selectedCartItem.id);
         if (updatedItemInCart && updatedItemInCart.quantity !== selectedCartItem.quantity) {
             setSelectedCartItem(updatedItemInCart);
-            // Optionally update numpadInput if you want it to reflect current quantity when item re-selected
-            // setNumpadInput(updatedItemInCart.quantity.toString());
+            if (activeNumpadAction === 'qty') {
+              setNumpadInput(updatedItemInCart.quantity.toString());
+            }
         }
     }
-  }, [cart, selectedCartItem]);
+  }, [cart, selectedCartItem, activeNumpadAction]);
   
   useEffect(() => {
     // Auto-select the last added item if no item is currently selected
     // or if the cart was previously empty and now has one item.
     if (cart.length > 0) {
       const currentSelectedItemStillInCart = selectedCartItem && cart.some(ci => ci.id === selectedCartItem.id);
-      if (!currentSelectedItemStillInCart || cart.length === 1) {
+      if (!currentSelectedItemStillInCart || (cart.length === 1 && !selectedCartItem) ) {
          const lastItem = cart[cart.length - 1];
          setSelectedCartItem(lastItem);
          setNumpadInput(lastItem.quantity.toString());
@@ -60,19 +62,53 @@ export function Cart() {
       setNumpadInput("");
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cart]); // Dependency on `cart` is correct here, selectedCartItem is managed internally.
+  }, [cart]); // Dependency on `cart` is correct here.
+
+  // Effect to automatically update quantity when numpadInput changes in 'qty' mode
+  useEffect(() => {
+    if (selectedCartItem && activeNumpadAction === 'qty') {
+      // Ensure the item is still in the cart before attempting to update/remove
+      const itemExistsInCart = cart.some(item => item.id === selectedCartItem.id);
+
+      if (numpadInput === "") {
+        if (itemExistsInCart) {
+          removeFromCart(selectedCartItem.id);
+        }
+        return; // Exit early if input is cleared
+      }
+
+      const newQuantity = parseFloat(numpadInput);
+
+      if (!isNaN(newQuantity)) {
+        if (newQuantity <= 0) {
+          if (itemExistsInCart) {
+            removeFromCart(selectedCartItem.id);
+          }
+        } else {
+          // No need to check itemExistsInCart here as updateCartItemQuantity handles non-existent items gracefully or creates them
+          updateCartItemQuantity(selectedCartItem.id, newQuantity);
+        }
+      }
+      // If newQuantity is NaN (e.g. user typed '.'), do nothing, wait for more digits.
+    }
+  }, [numpadInput, selectedCartItem, activeNumpadAction, updateCartItemQuantity, removeFromCart, cart]);
+
 
   const handleItemSelect = (item: CartItem) => {
     setSelectedCartItem(item);
-    setNumpadInput(item.quantity.toString()); // Pre-fill numpad with current quantity
-    setActiveNumpadAction('qty'); // Default to quantity editing when an item is selected
+    if (activeNumpadAction === 'qty') {
+      setNumpadInput(item.quantity.toString()); 
+    } else {
+      setNumpadInput(""); // Reset for other actions if they were active
+    }
+    // setActiveNumpadAction('qty'); // Optionally always default to qty editing on new selection
   };
 
   const handleNumpadDigit = (digit: string) => {
     setNumpadInput(prev => {
-      if (digit === '.' && prev.includes('.')) return prev;
-      // Prevent leading zeros unless it's for a decimal like "0."
-      if (prev === "0" && digit !== ".") return digit;
+      if (digit === '.' && prev.includes('.')) return prev; // Allow only one decimal point
+      if (prev === "0" && digit !== ".") return digit; // Replace "0" if not entering "0."
+      if (prev.length >= 5 && activeNumpadAction === 'qty') return prev; // Limit quantity input length
       return prev + digit;
     });
   };
@@ -84,38 +120,16 @@ export function Cart() {
   const handleNumpadAction = (action: 'qty' | 'price' | 'discount') => {
     setActiveNumpadAction(action);
     if (selectedCartItem) {
-      if (action === 'qty') setNumpadInput(selectedCartItem.quantity.toString());
-      // else if (action === 'price') setNumpadInput(selectedCartItem.price.toString()); // For price editing
-      // else setNumpadInput(""); // For discount
-      else setNumpadInput(""); // For price/discount, start fresh
+      if (action === 'qty') {
+        setNumpadInput(selectedCartItem.quantity.toString());
+      } else { // For price/discount, start fresh or load respective value if implemented
+        setNumpadInput(""); 
+      }
     } else {
       setNumpadInput("");
     }
   };
   
-  const applyNumpadInput = () => {
-    if (!selectedCartItem) return;
-
-    const value = parseFloat(numpadInput);
-    if (isNaN(value) && numpadInput !== "") { // Allow empty input to clear or be handled by min value
-        // Potentially show a toast for invalid input
-        return;
-    }
-
-    if (activeNumpadAction === 'qty') {
-      const newQuantity = Math.max(0, value); // Ensure quantity is not negative
-      if (newQuantity === 0) {
-        removeFromCart(selectedCartItem.id);
-        setSelectedCartItem(null);
-      } else {
-        updateCartItemQuantity(selectedCartItem.id, newQuantity);
-      }
-    }
-    // TODO: Implement price and discount logic if needed
-    // For now, Qty button will imply applying the current numpadInput to quantity
-    // setNumpadInput(""); // Clear input after applying - or keep for further edits
-  };
-
   const totalAmount = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const taxes = 0; // Placeholder for tax calculation
 
@@ -180,12 +194,12 @@ export function Cart() {
       {selectedCartItem && (
         <div className="p-3 bg-primary/10 rounded-lg mb-3">
           <div className="flex justify-between items-center">
-            <h4 className="font-bold text-primary text-sm">{selectedCartItem.name}</h4>
-            <p className="font-semibold text-primary text-sm">{formatCurrency(selectedCartItem.price * selectedCartItem.quantity)}</p>
+            <h4 className="font-bold text-primary text-sm truncate" title={selectedCartItem.name}>{selectedCartItem.name}</h4>
+            <p className="font-semibold text-primary text-sm">
+              {formatCurrency(selectedCartItem.price * (activeNumpadAction === 'qty' && numpadInput !== "" && !isNaN(parseFloat(numpadInput)) ? parseFloat(numpadInput) : selectedCartItem.quantity))}
+            </p>
           </div>
-          <div className="text-xs text-muted-foreground mt-1">
-            Qty: <span className="font-semibold text-primary">{activeNumpadAction === 'qty' && numpadInput ? numpadInput : selectedCartItem.quantity.toString()}</span> ({activeNumpadAction}) x {formatCurrency(selectedCartItem.price)} / Unit
-          </div>
+          {/* Detailed quantity/price line removed as per request */}
         </div>
       )}
       
@@ -210,17 +224,13 @@ export function Cart() {
         </div>
       </div>
       
-      {/* Tabs for Customer, Internal Note, Actions removed */}
-
-      {/* Numpad and Actions Area */}
       {selectedCartItem && (
-        <div className="grid grid-cols-4 gap-1.5 mb-3"> {/* Reduced gap for tighter packing */}
-          {/* Numpad */}
+        <div className="grid grid-cols-4 gap-1.5 mb-3">
           <NumpadButton onClick={() => handleNumpadDigit("1")}>1</NumpadButton>
           <NumpadButton onClick={() => handleNumpadDigit("2")}>2</NumpadButton>
           <NumpadButton onClick={() => handleNumpadDigit("3")}>3</NumpadButton>
           <NumpadButton 
-            onClick={() => { handleNumpadAction('qty'); if(numpadInput) applyNumpadInput(); }} 
+            onClick={() => handleNumpadAction('qty')} 
             variant={activeNumpadAction === 'qty' ? "default" : "outline"} 
             className={activeNumpadAction === 'qty' ? "bg-primary text-primary-foreground" : ""}
           >
@@ -234,6 +244,7 @@ export function Cart() {
             onClick={() => handleNumpadAction('discount')} 
             variant={activeNumpadAction === 'discount' ? "default" : "outline"}
             className={activeNumpadAction === 'discount' ? "bg-primary text-primary-foreground" : ""}
+            disabled // Discount not implemented
           >
             %
           </NumpadButton>
@@ -245,15 +256,16 @@ export function Cart() {
             onClick={() => handleNumpadAction('price')}
             variant={activeNumpadAction === 'price' ? "default" : "outline"}
             className={activeNumpadAction === 'price' ? "bg-primary text-primary-foreground" : ""}
+            disabled // Price editing not implemented
           >
             Price
           </NumpadButton>
           
-          <NumpadButton onClick={() => setNumpadInput("")} className="bg-muted/50 hover:bg-muted">+/-</NumpadButton> {/* Placeholder for +/- */}
+          <NumpadButton onClick={() => setNumpadInput("")} className="bg-muted/50 hover:bg-muted">+/-</NumpadButton>
           <NumpadButton onClick={() => handleNumpadDigit("0")}>0</NumpadButton>
-          <NumpadButton onClick={() => handleNumpadDigit(".")} className="bg-muted/50 hover:bg-muted">.</NumpadButton>
+          <NumpadButton onClick={() => handleNumpadDigit(".")} className="bg-muted/50 hover:bg-muted" disabled={activeNumpadAction !== 'price' && activeNumpadAction !== 'discount'}>.</NumpadButton>
           <NumpadButton onClick={handleNumpadBackspace} variant="destructive" className="bg-destructive/80 hover:bg-destructive">
-            <Delete className="h-5 w-5" /> {/* Reduced icon size */}
+            <Delete className="h-5 w-5" />
           </NumpadButton>
         </div>
       )}
@@ -261,7 +273,7 @@ export function Cart() {
         <p className="text-center text-muted-foreground my-8">Select an item from the list above to edit.</p>
       )}
 
-      <div className="mt-auto"> {/* Pushes payment button to bottom */}
+      <div className="mt-auto">
         <Button size="lg" className="w-full font-semibold" asChild>
           <Link href="/payment" className={cart.length === 0 ? "pointer-events-none opacity-50" : ""}>
             <CreditCard className="mr-2 h-5 w-5" />
@@ -272,4 +284,3 @@ export function Cart() {
     </div>
   );
 }
-
