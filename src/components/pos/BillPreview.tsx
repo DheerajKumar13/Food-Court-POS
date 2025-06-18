@@ -7,10 +7,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Printer, Hash } from 'lucide-react';
-// Image component is no longer imported as it's not used
 
 export function BillPreview() {
-  const { cart, formatCurrency, getActiveSaleName } = usePos(); 
+  const { cart, formatCurrency, getActiveSaleName, companyName } = usePos(); 
   
   const itemsToDisplay = cart; 
   const activeSaleDisplayName = getActiveSaleName(); 
@@ -37,10 +36,9 @@ export function BillPreview() {
   return (
     <Card className="w-full max-w-2xl mx-auto shadow-2xl print-container">
       <CardHeader className="text-center bg-muted/20 p-6">
-        {/* Company name display removed */}
         <div className="flex items-center justify-center mb-2">
           <Printer className="h-10 w-10 text-primary mr-3" />
-           <h1 className="text-3xl font-headline font-bold text-primary">Sale Receipt</h1>
+           <h1 className="text-3xl font-headline font-bold text-primary">{companyName}</h1>
         </div>
         <p className="text-sm text-muted-foreground">Order: {activeSaleDisplayName}</p>
         <p className="text-xs text-muted-foreground mt-1">Date: {new Date().toLocaleString()}</p>
@@ -51,7 +49,6 @@ export function BillPreview() {
           <Table>
             <TableHeader>
               <TableRow>
-                {/* Image TableHead removed */}
                 <TableHead>Item</TableHead>
                 <TableHead className="text-center">Qty</TableHead>
                 <TableHead className="text-right">Price</TableHead>
@@ -61,7 +58,6 @@ export function BillPreview() {
             <TableBody>
               {itemsToDisplay.map((item) => (
                 <TableRow key={item.id} className="hover:bg-muted/10">
-                  {/* Image TableCell removed */}
                   <TableCell>
                     <span className="font-medium">{item.name}</span>
                     {item.itemCode && <div className="text-xs text-muted-foreground font-code flex items-center"><Hash size={12} className="mr-1"/>{item.itemCode}</div>}
@@ -127,4 +123,3 @@ export function BillPreview() {
     </Card>
   );
 }
-
