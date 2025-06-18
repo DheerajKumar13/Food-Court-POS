@@ -8,12 +8,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
-import { Save, Settings, Building, Palette, Receipt, Percent } from 'lucide-react';
+import { Save, Settings, Building, Palette, Receipt, Percent, SlidersHorizontal } from 'lucide-react'; // Added SlidersHorizontal
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import type { ThemeSetting } from '@/types';
 
-type SettingSection = "companyName" | "appearance" | "billing";
+type SettingSection = "companyName" | "appearance" | "billing" | "generalPosSettings"; // Added generalPosSettings
 
 export default function SettingsPage() {
   const { 
@@ -50,18 +50,15 @@ export default function SettingsPage() {
     if (!isNaN(newPercentageNum) && newPercentageNum >= 0 && newPercentageNum <= 100) {
       setTaxRate(newPercentageNum / 100);
     } else if (newPercentageStr === "") {
-      // Allow clearing the input, effectively setting rate to 0 or prompting for valid input
-      // For now, if cleared, we might want to reflect an error or set a default in context if needed
+      // Allow clearing the input
     }
   };
   
   const handleTaxRateBlur = () => {
     const newPercentageNum = parseFloat(currentTaxRatePercentage);
     if (isNaN(newPercentageNum) || newPercentageNum < 0 || newPercentageNum > 100) {
-      // Revert to the context's taxRate if input is invalid
       setCurrentTaxRatePercentage((taxRate * 100).toFixed(2));
     } else {
-      // Ensure context is updated with the potentially valid blurred value
       setTaxRate(newPercentageNum / 100);
     }
   };
@@ -71,6 +68,7 @@ export default function SettingsPage() {
     { id: "companyName", label: "Company Info", icon: Building },
     { id: "appearance", label: "Appearance", icon: Palette },
     { id: "billing", label: "Billing & Tax", icon: Receipt },
+    { id: "generalPosSettings", label: "General POS", icon: SlidersHorizontal }, // Added General POS Settings
   ];
 
   return (
@@ -214,6 +212,7 @@ export default function SettingsPage() {
                           placeholder="e.g., 8.00"
                           className="text-base w-32"
                           min="0"
+                          max="100"
                           step="0.01"
                         />
                          <FormMessage /> 
@@ -240,6 +239,25 @@ export default function SettingsPage() {
                 </Card>
               </>
             )}
+
+            {activeSection === "generalPosSettings" && (
+              <Card className="w-full shadow-xl">
+                <CardHeader>
+                  <CardTitle className="text-2xl font-headline text-primary flex items-center">
+                    <SlidersHorizontal className="mr-2 h-6 w-6" />
+                    General POS Settings
+                  </CardTitle>
+                  <CardDescription>
+                    Configure general behavior and defaults for the Point of Sale system.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6 pt-6">
+                  <p className="text-muted-foreground">
+                    General POS settings will be available here in a future update. This might include default views, receipt options, or other operational preferences.
+                  </p>
+                </CardContent>
+              </Card>
+            )}
           </div>
         </div>
       </main>
@@ -247,9 +265,8 @@ export default function SettingsPage() {
   );
 }
 
-// Minimal FormMessage component to prevent errors if tax rate input becomes invalid
-// In a real scenario, you'd use the one from "@/components/ui/form" with react-hook-form
 const FormMessage = ({ children }: { children?: React.ReactNode }) => {
   if (!children) return null;
   return <p className="text-sm font-medium text-destructive">{children}</p>;
 };
+
