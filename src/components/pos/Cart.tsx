@@ -33,58 +33,67 @@ export function Cart() {
   const [selectedCartItem, setSelectedCartItem] = useState<CartItem | null>(null);
   const [numpadInput, setNumpadInput] = useState<string>("");
   const [activeNumpadAction, setActiveNumpadAction] = useState<'qty' | 'discount'>('qty');
-  const [hasUserTyped, setHasUserTyped] = useState(false);
+  const [numpadEntryStarted, setNumpadEntryStarted] = useState<boolean>(false);
 
 
   useEffect(() => {
-    if (selectedCartItem && activeNumpadAction === 'qty' && !hasUserTyped) {
+    // Initialize numpad when an item is selected or Qty mode is activated
+    if (selectedCartItem && activeNumpadAction === 'qty') {
       setNumpadInput(selectedCartItem.quantity.toString());
+      setNumpadEntryStarted(false); // Reset: next digit press will replace
     } else if (!selectedCartItem || activeNumpadAction !== 'qty') {
-      setNumpadInput(""); 
+      setNumpadInput("");
+      setNumpadEntryStarted(false);
     }
-  }, [selectedCartItem, activeNumpadAction, hasUserTyped]);
+  }, [selectedCartItem, activeNumpadAction]);
 
 
   useEffect(() => {
-    if (!selectedCartItem || activeNumpadAction !== 'qty' || !hasUserTyped) {
+    // Update actual cart item quantity based on numpadInput
+    if (!selectedCartItem || activeNumpadAction !== 'qty' || !numpadEntryStarted) {
+      // Don't update if no item selected, not in Qty mode, or user hasn't started typing/clearing
       return;
     }
 
     const currentDisplayValue = numpadInput;
 
     if (currentDisplayValue === "") {
-      // If user cleared the input, do nothing yet. Wait for new input.
+      // If input is cleared, wait for new input or explicit delete. Don't remove item yet.
       return;
     }
 
     const newQuantity = parseFloat(currentDisplayValue);
 
     if (isNaN(newQuantity)) {
-      return;
+      return; // Should not happen with controlled numpad
     }
 
     if (newQuantity <= 0) {
-      removeFromCart(selectedCartItem.id);
+      if (selectedCartItem.quantity !== 0) { // Check to avoid potential loops if already conceptually zero
+        removeFromCart(selectedCartItem.id);
+      }
     } else {
       if (selectedCartItem.quantity !== newQuantity) {
         updateCartItemQuantity(selectedCartItem.id, newQuantity);
       }
     }
-  }, [numpadInput, selectedCartItem, activeNumpadAction, hasUserTyped, updateCartItemQuantity, removeFromCart]);
+  }, [numpadInput, selectedCartItem, activeNumpadAction, numpadEntryStarted, updateCartItemQuantity, removeFromCart]);
 
 
   useEffect(() => {
+    // Auto-select or clear selection based on cart changes
     if (!selectedCartItem && cart.length > 0) {
       const lastItem = cart[cart.length - 1];
       setSelectedCartItem(lastItem);
-      setHasUserTyped(false);
+      // numpadEntryStarted will be set by the other useEffect via selectedCartItem change
     } else if (selectedCartItem && !cart.find(i => i.id === selectedCartItem.id)) {
+      // Selected item was removed from cart
       setSelectedCartItem(cart.length > 0 ? cart[cart.length - 1] : null);
-      setHasUserTyped(false);
     } else if (selectedCartItem) {
+      // Refresh selectedCartItem if its details changed in the main cart array
       const currentItemInCart = cart.find(i => i.id === selectedCartItem.id);
-      if (currentItemInCart && (currentItemInCart.quantity !== selectedCartItem.quantity || currentItemInCart.price !== selectedCartItem.price)) {
-        setSelectedCartItem(currentItemInCart);
+      if (currentItemInCart && currentItemInCart.quantity !== selectedCartItem.quantity) {
+         setSelectedCartItem(currentItemInCart); // This will trigger the effect to update numpadInput
       }
     }
   }, [cart, selectedCartItem]);
@@ -92,40 +101,44 @@ export function Cart() {
 
   const handleItemSelect = (item: CartItem) => {
     setSelectedCartItem(item);
-    setHasUserTyped(false); 
+    // numpadInput and numpadEntryStarted will be set by the useEffect dependent on selectedCartItem
   };
 
   const handleNumpadDigit = (digit: string) => {
     if (activeNumpadAction === 'qty') {
-      if (digit === '.' && activeNumpadAction === 'qty') return; 
+      if (digit === '.' && activeNumpadAction === 'qty') return;
 
-      setNumpadInput(prevNumpadInput => {
-        if (prevNumpadInput === "0" && digit !== ".") return digit;
-        if (prevNumpadInput.length >= 5) return prevNumpadInput; 
-        return prevNumpadInput + digit;
-      });
-      setHasUserTyped(true); 
+      if (!numpadEntryStarted) { // First digit after selection/clear
+        setNumpadInput(digit);
+        setNumpadEntryStarted(true);
+      } else { // Appending to existing input
+        setNumpadInput(prevNumpadInput => {
+          if (prevNumpadInput === "0" && digit !== ".") return digit; // Avoid "01", "02"
+          if (prevNumpadInput.length >= 5 && prevNumpadInput !== "") return prevNumpadInput; // Limit length, allow empty to be replaced
+          return prevNumpadInput + digit;
+        });
+      }
     }
   };
 
   const handleNumpadClearInput = () => {
-    setNumpadInput(""); 
-    setHasUserTyped(true);
+    setNumpadInput("");
+    setNumpadEntryStarted(true); // After clearing, next digit starts a new number
   };
 
   const handleNumpadAction = (action: 'qty' | 'discount') => {
     setActiveNumpadAction(action);
-    setHasUserTyped(false); 
-    if (action === 'qty' && selectedCartItem) {
-        setNumpadInput(selectedCartItem.quantity.toString());
-    } else {
-        setNumpadInput("");
+    // numpadInput and numpadEntryStarted will be handled by the useEffect listening to activeNumpadAction & selectedCartItem
+    if (action === 'discount') {
+        setNumpadInput(""); // Clear input for discount mode
+        setNumpadEntryStarted(true);
     }
   };
 
   const handleDeleteSelectedItem = () => {
     if (selectedCartItem) {
       removeFromCart(selectedCartItem.id);
+      // selectedCartItem will be updated by the useEffect listening to cart changes
     }
   };
 
@@ -183,7 +196,7 @@ export function Cart() {
                  <input
                   type="text"
                   readOnly
-                  value={activeNumpadAction === 'qty' ? numpadInput : ""} 
+                  value={activeNumpadAction === 'qty' ? numpadInput : ""}
                   className="bg-transparent text-primary font-bold text-sm text-right w-16 outline-none pointer-events-none"
                   aria-label="Current quantity input"
                 />
