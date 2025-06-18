@@ -1,3 +1,4 @@
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -54,38 +55,38 @@ code, pre {
   }
 
   .dark {
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 3.9%;
+    --background: 240 6% 10%; /* Softer dark blue/grey e.g. #17171A */
+    --foreground: 0 0% 98%; /* Almost white */
+    --card: 240 5% 13%; /* Slightly lighter than background e.g. #1F1F23 */
     --card-foreground: 0 0% 98%;
-    --popover: 0 0% 3.9%;
+    --popover: 240 5% 13%; /* Same as card */
     --popover-foreground: 0 0% 98%;
-    --primary: 197 71% 52%; /* Keep vivid blue for dark mode consistency */
-    --primary-foreground: 0 0% 100%;
-    --secondary: 0 0% 14.9%;
+    --primary: 197 71% 52%; /* Keep vivid blue */
+    --primary-foreground: 0 0% 100%; /* White */
+    --secondary: 240 5% 18%; /* Darker grey for secondary elements e.g. #29292E */
     --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 63.9%;
-    --accent: 180 100% 35%; /* Slightly lighter teal for dark mode */
+    --muted: 240 5% 15%; /* Muted backgrounds e.g. #242428 */
+    --muted-foreground: 0 0% 63.9%; /* Mid-grey for text on muted */
+    --accent: 180 100% 35%; /* Keep teal, slightly lighter for dark mode */
     --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
+    --destructive: 0 70% 50%; /* More vibrant red e.g. #FF4D4D */
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
-    --ring: 197 71% 52%;
+    --border: 240 4% 20%; /* Subtle border e.g. #2E2E33 */
+    --input: 240 4% 20%; /* Consistent with border */
+    --ring: 197 71% 52%; /* Primary blue */
     --chart-1: 220 70% 50%;
     --chart-2: 160 60% 45%;
     --chart-3: 30 80% 55%;
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
 
-    --sidebar-background: 240 5.9% 10%;
-    --sidebar-foreground: 240 4.8% 95.9%;
+    --sidebar-background: 240 6% 8%; /* Slightly darker than main background e.g. #121214 */
+    --sidebar-foreground: 0 0% 80%; /* Softer white for sidebar text e.g. #CCCCCC */
     --sidebar-primary: 197 71% 52%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 180 100% 35%;
-    --sidebar-accent-foreground: 240 4.8% 95.9%;
-    --sidebar-border: 240 3.7% 15.9%;
+    --sidebar-accent-foreground: 0 0% 98%;
+    --sidebar-border: 240 4% 15%; /* Border for sidebar elements e.g. #242428 */
     --sidebar-ring: 197 71% 52%;
   }
 }
@@ -118,3 +119,4 @@ code, pre {
 ::-webkit-scrollbar-thumb:hover {
   background: hsl(var(--muted-foreground) / 0.7);
 }
+
