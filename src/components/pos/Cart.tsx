@@ -13,7 +13,7 @@ import type { CartItem } from '@/types';
 const NumpadButton = ({ children, onClick, className, variant = "outline", disabled }: { children: React.ReactNode, onClick: () => void, className?: string, variant?: "default" | "secondary" | "outline" | "ghost" | "link" | "destructive" | null | undefined, disabled?: boolean }) => (
   <Button
     variant={variant}
-    className={`text-lg h-12 w-full rounded-lg shadow-sm hover:shadow-md transition-shadow ${className}`}
+    className={`text-base h-10 w-full rounded-lg shadow-sm hover:shadow-md transition-shadow ${className}`}
     onClick={onClick}
     disabled={disabled}
   >
@@ -177,7 +177,7 @@ export function Cart() {
 
       {cart.length > 0 && (
         <>
-          <ScrollArea className="flex-grow min-h-0 mb-3 pr-2"> {/* MODIFIED: Added min-h-0 */}
+          <ScrollArea className="flex-grow min-h-0 mb-3 pr-2">
             <ul className="space-y-2">
               {cart.map((item) => (
                 <li key={item.id}>
@@ -200,7 +200,6 @@ export function Cart() {
             <ScrollBar orientation="vertical" />
           </ScrollArea>
 
-          {/* Elements below the scrollable item list */}
           {selectedCartItem && (
             <div className="p-3 bg-primary/10 rounded-lg mb-3">
               <div className="flex justify-between items-center">
@@ -283,7 +282,7 @@ export function Cart() {
         </>
       )}
 
-      <div className="mt-auto"> {/* This ensures the payment button is at the bottom */}
+      <div className="mt-auto">
         <Button size="lg" className="w-full font-semibold" asChild>
           <Link href="/payment" className={cart.length === 0 ? "pointer-events-none opacity-50" : ""}>
             <CreditCard className="mr-2 h-5 w-5" />
@@ -294,3 +293,4 @@ export function Cart() {
     </div>
   );
 }
+
