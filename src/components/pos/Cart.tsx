@@ -26,87 +26,123 @@ export function Cart() {
   const [selectedCartItem, setSelectedCartItem] = useState<CartItem | null>(null);
   const [numpadInput, setNumpadInput] = useState<string>("");
   const [activeNumpadAction, setActiveNumpadAction] = useState<'qty' | 'price' | 'discount'>('qty');
+  const [hasUserTyped, setHasUserTyped] = useState(false);
 
+  // Effect to handle auto-selection of last item or clearing selection if cart changes
   useEffect(() => {
-    // If selected item is removed from cart, deselect it
-    if (selectedCartItem && !cart.find(item => item.id === selectedCartItem.id)) {
-      setSelectedCartItem(null);
-      setNumpadInput(""); // Clear numpad if selected item is gone
-    } else if (selectedCartItem) { // If selected item's quantity changes in context, reflect it
-        const updatedItemInCart = cart.find(item => item.id === selectedCartItem.id);
-        if (updatedItemInCart && updatedItemInCart.quantity !== selectedCartItem.quantity) {
-            setSelectedCartItem(updatedItemInCart);
-            if (activeNumpadAction === 'qty') {
-              setNumpadInput(updatedItemInCart.quantity.toString());
-            }
+    if (selectedCartItem) {
+      const itemInCart = cart.find(i => i.id === selectedCartItem.id);
+      if (itemInCart) {
+        // Update local selectedCartItem state if the one in cart context changed
+        // Use a simple check for quantity or price, full JSON.stringify might be overkill unless item structure is dynamic
+        if (itemInCart.quantity !== selectedCartItem.quantity || itemInCart.price !== selectedCartItem.price) {
+          setSelectedCartItem(itemInCart);
         }
-    }
-  }, [cart, selectedCartItem, activeNumpadAction]); // Dependencies are cart, selectedCartItem, activeNumpadAction
-  
-  useEffect(() => {
-    // Auto-select the last added item if no item is currently selected
-    // or if the cart was previously empty and now has one item.
-    if (cart.length > 0) {
-      const currentSelectedItemStillInCart = selectedCartItem && cart.some(ci => ci.id === selectedCartItem.id);
-      if (!currentSelectedItemStillInCart || (cart.length === 1 && !selectedCartItem) ) {
-         const lastItem = cart[cart.length - 1];
-         setSelectedCartItem(lastItem);
-         setNumpadInput(lastItem.quantity.toString());
-         setActiveNumpadAction('qty');
+        // If user is not typing, and numpad is for quantity, make numpad reflect cart quantity
+        if (activeNumpadAction === 'qty' && !hasUserTyped) {
+          if (numpadInput !== itemInCart.quantity.toString()) {
+            setNumpadInput(itemInCart.quantity.toString());
+          }
+        }
+      } else {
+        // Selected item no longer in cart
+        setSelectedCartItem(null);
+        setNumpadInput("");
+        setHasUserTyped(false);
       }
-    } else {
-      setSelectedCartItem(null);
-      setNumpadInput("");
+    } else { // No item selected, check if cart has items to auto-select the last one
+      if (cart.length > 0) {
+          const lastItem = cart[cart.length - 1];
+          setSelectedCartItem(lastItem);
+          if (activeNumpadAction === 'qty') {
+              setNumpadInput(lastItem.quantity.toString());
+          } else {
+              setNumpadInput("");
+          }
+          setHasUserTyped(false);
+      } else { // Cart is empty
+          setNumpadInput("");
+          setHasUserTyped(false);
+      }
     }
-  }, [cart, selectedCartItem]); // Added selectedCartItem to dependencies
+  }, [cart, selectedCartItem?.id, activeNumpadAction, hasUserTyped]); // selectedCartItem.id for stability
 
-  // Effect to automatically update quantity when numpadInput changes in 'qty' mode
+
+  // Effect to automatically update quantity in cart when numpadInput changes in 'qty' mode
   useEffect(() => {
     if (selectedCartItem && activeNumpadAction === 'qty') {
-      // If numpadInput is empty, user likely cleared it, intending to remove or set to 0.
       if (numpadInput === "") {
+        // This case could mean user backspaced to empty, intending to remove or set to 0.
+        // Only remove if they were typing (hasUserTyped could be true or if it just became empty)
+        // or if it was intentionally cleared.
+        // To avoid removing item when it's first selected and numpadInput is briefly empty before population.
+        // Let's rely on hasUserTyped or specific clear actions.
+        // For now, if numpadInput is empty string, it implies removal intent from user interaction.
         removeFromCart(selectedCartItem.id);
-        return; // Exit early
+        return; 
       }
 
       const newQuantity = parseFloat(numpadInput);
 
-      if (!isNaN(newQuantity)) { // Ensure it's a number (e.g. not just ".")
+      if (!isNaN(newQuantity)) { 
         if (newQuantity <= 0) {
           removeFromCart(selectedCartItem.id);
         } else {
-          // Only update if the quantity from numpad is different from the selected item's current quantity in state.
-          // This prevents a loop if numpadInput was updated by another effect to match the cart state.
-          if (newQuantity !== selectedCartItem.quantity) {
+          if (newQuantity !== selectedCartItem.quantity) { 
              updateCartItemQuantity(selectedCartItem.id, newQuantity);
           }
         }
       }
-      // If newQuantity is NaN (e.g., user typed only "."), do nothing, wait for more digits or clearing.
     }
-  }, [numpadInput, selectedCartItem, activeNumpadAction, updateCartItemQuantity, removeFromCart]); // Removed 'cart' from dependencies
+  }, [numpadInput, selectedCartItem, activeNumpadAction, updateCartItemQuantity, removeFromCart]);
 
 
   const handleItemSelect = (item: CartItem) => {
     setSelectedCartItem(item);
     if (activeNumpadAction === 'qty') {
       setNumpadInput(item.quantity.toString()); 
-    } else {
+    } else { // For price/discount, clear or populate accordingly
       setNumpadInput(""); 
     }
+    setHasUserTyped(false); // Reset flag on new selection
   };
 
   const handleNumpadDigit = (digit: string) => {
-    setNumpadInput(prev => {
-      if (digit === '.' && prev.includes('.')) return prev; 
-      if (prev === "0" && digit !== ".") return digit; 
-      if (prev.length >= 5 && activeNumpadAction === 'qty') return prev; 
-      return prev + digit;
-    });
-  };
+    if (activeNumpadAction === 'qty') {
+      if (digit === '.') return; // No decimals for quantity
 
+      setNumpadInput(prevNumpadInput => {
+        if (!hasUserTyped && prevNumpadInput !== "") {
+          // User has not typed yet, and input was pre-filled. First digit press.
+          return digit; // Replace current pre-filled value with the new digit.
+        } else {
+          // User is actively typing, or input was empty. Append.
+          if (prevNumpadInput === "0" && digit !== ".") return digit;
+          if (prevNumpadInput.length >= 5) return prevNumpadInput; // Max length for quantity
+          return prevNumpadInput + digit;
+        }
+      });
+      setHasUserTyped(true); 
+    } else { // Price/Discount logic
+      setNumpadInput(prevNumpadInput => {
+          if (digit === '.' && prevNumpadInput.includes('.')) return prevNumpadInput;
+          if (prevNumpadInput === "" && digit === ".") return "0.";
+          if (prevNumpadInput === "0" && digit !== ".") return digit; 
+          // Add length limits for price/discount if needed
+          return prevNumpadInput + digit;
+      });
+      setHasUserTyped(true);
+    }
+  };
+  
   const handleNumpadBackspace = () => {
-    setNumpadInput(prev => prev.slice(0, -1));
+    const newNumpadInput = numpadInput.slice(0, -1);
+    setNumpadInput(newNumpadInput);
+    if (newNumpadInput === "") {
+      setHasUserTyped(false); 
+    } else {
+      setHasUserTyped(true);
+    }
   };
 
   const handleNumpadAction = (action: 'qty' | 'price' | 'discount') => {
@@ -114,12 +150,13 @@ export function Cart() {
     if (selectedCartItem) {
       if (action === 'qty') {
         setNumpadInput(selectedCartItem.quantity.toString());
-      } else { 
+      } else { // For price/discount, clear or populate from item's price/discount value
         setNumpadInput(""); 
       }
     } else {
       setNumpadInput("");
     }
+    setHasUserTyped(false); // Reset flag on action change
   };
   
   const totalAmount = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -187,9 +224,7 @@ export function Cart() {
         <div className="p-3 bg-primary/10 rounded-lg mb-3">
           <div className="flex justify-between items-center">
             <h4 className="font-bold text-primary text-sm truncate" title={selectedCartItem.name}>{selectedCartItem.name}</h4>
-            <p className="font-semibold text-primary text-sm">
-              {formatCurrency(selectedCartItem.price * (activeNumpadAction === 'qty' && numpadInput !== "" && !isNaN(parseFloat(numpadInput)) ? parseFloat(numpadInput) : selectedCartItem.quantity))}
-            </p>
+             {/* Removed the detailed Qty x Price line based on previous request */}
           </div>
         </div>
       )}
@@ -252,9 +287,9 @@ export function Cart() {
             Price
           </NumpadButton>
           
-          <NumpadButton onClick={() => setNumpadInput("")} className="bg-muted/50 hover:bg-muted">+/-</NumpadButton>
+          <NumpadButton onClick={() => { setNumpadInput(""); setHasUserTyped(false); }} className="bg-muted/50 hover:bg-muted">+/-</NumpadButton>
           <NumpadButton onClick={() => handleNumpadDigit("0")}>0</NumpadButton>
-          <NumpadButton onClick={() => handleNumpadDigit(".")} className="bg-muted/50 hover:bg-muted" disabled={activeNumpadAction !== 'price' && activeNumpadAction !== 'discount'}>.</NumpadButton>
+          <NumpadButton onClick={() => handleNumpadDigit(".")} className="bg-muted/50 hover:bg-muted" disabled={activeNumpadAction === 'qty'}>.</NumpadButton>
           <NumpadButton onClick={handleNumpadBackspace} variant="destructive" className="bg-destructive/80 hover:bg-destructive">
             <Delete className="h-5 w-5" />
           </NumpadButton>
