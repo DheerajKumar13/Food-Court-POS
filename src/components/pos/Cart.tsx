@@ -9,8 +9,6 @@ import { ShoppingCart, CreditCard, Delete } from 'lucide-react';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
 import type { CartItem } from '@/types';
-// Removed DropdownMenu and related imports (PlusCircle, ListChecks, Edit, Trash2) as sales management moved to SalesTabBar
-// Removed Input and AlertDialog for rename/delete as that logic is now in SalesTabBar
 
 const NumpadButton = ({ children, onClick, className, variant = "outline", disabled }: { children: React.ReactNode, onClick: () => void, className?: string, variant?: "default" | "secondary" | "outline" | "ghost" | "link" | "destructive" | null | undefined, disabled?: boolean }) => (
   <Button
@@ -25,17 +23,17 @@ const NumpadButton = ({ children, onClick, className, variant = "outline", disab
 
 export function Cart() {
   const {
-    cart, // cart from context is now always the active sale's items
+    cart,
     removeFromCart,
     updateCartItemQuantity,
     formatCurrency,
-    getActiveSaleName, // Keep this to display the active sale name if needed, or remove if SalesTabBar handles all name display
-    pendingSales, // Needed for the empty cart condition check
+    getActiveSaleName,
+    pendingSales,
   } = usePos();
 
   const [selectedCartItem, setSelectedCartItem] = useState<CartItem | null>(null);
   const [numpadInput, setNumpadInput] = useState<string>("");
-  const [activeNumpadAction, setActiveNumpadAction] = useState<'qty' | 'discount'>('qty'); // Price action removed
+  const [activeNumpadAction, setActiveNumpadAction] = useState<'qty' | 'discount'>('qty');
   const [hasUserTyped, setHasUserTyped] = useState(false);
 
   useEffect(() => {
@@ -61,7 +59,7 @@ export function Cart() {
       return; 
     }
     
-    if (numpadInput === "" && !hasUserTyped) { // Cleared by selecting item, not by user typing
+    if (numpadInput === "" && !hasUserTyped) {
       return;
     }
     
@@ -78,8 +76,6 @@ export function Cart() {
          updateCartItemQuantity(selectedCartItem.id, newQuantity);
       }
     } else if (numpadInput === "" && hasUserTyped) { 
-      // If actively cleared to empty by user (e.g. backspace), means intent to remove.
-      // Or if they type "0" explicitly.
       if(newQuantity === 0 || numpadInput === "") {
         removeFromCart(selectedCartItem.id);
       }
@@ -129,12 +125,12 @@ export function Cart() {
     }
   };
   
-  const handleNumpadClearInput = () => { // This is the backspace/clear button
+  const handleNumpadClearInput = () => {
     setNumpadInput("");
     setHasUserTyped(true); 
   };
 
-  const handleNumpadAction = (action: 'qty' | 'discount') => { // Price action removed
+  const handleNumpadAction = (action: 'qty' | 'discount') => {
     setActiveNumpadAction(action);
     if (selectedCartItem) {
       if (action === 'qty') {
@@ -148,7 +144,7 @@ export function Cart() {
     setHasUserTyped(false); 
   };
 
-  const handleDeleteSelectedItem = () => { // This is the DEL button
+  const handleDeleteSelectedItem = () => {
     if (selectedCartItem) {
       removeFromCart(selectedCartItem.id);
     }
@@ -157,14 +153,11 @@ export function Cart() {
   const totalAmount = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const taxes = 0; 
 
-  // Simplified empty cart check: based on current cart (active sale) and total pending sales.
-  // If this is the ONLY pending sale and it's empty, show the full empty state.
   const isTrulyEmptyExperience = cart.length === 0 && pendingSales.length <= 1 && (pendingSales[0]?.items.length === 0 || pendingSales.length === 0);
 
   if (isTrulyEmptyExperience) {
     return (
       <div className="p-4 bg-card rounded-lg shadow h-full flex flex-col items-center justify-center text-center">
-        {/* Sales management DropdownMenu removed from here */}
         <ShoppingCart className="h-16 w-16 text-muted-foreground mb-4" />
         <h3 className="text-lg font-headline mb-2 text-primary">Your Cart for {getActiveSaleName()} is Empty</h3>
         <p className="text-sm text-muted-foreground">Add items from the list to get started or manage sales using the tabs above.</p>
@@ -174,7 +167,6 @@ export function Cart() {
 
   return (
     <div className="p-4 bg-card rounded-lg shadow h-full flex flex-col">
-      {/* Sales management DropdownMenu removed from here */}
       {cart.length === 0 && !isTrulyEmptyExperience && (
         <div className="flex-grow flex flex-col items-center justify-center text-center">
           <ShoppingCart className="h-16 w-16 text-muted-foreground mb-4" />
@@ -185,7 +177,7 @@ export function Cart() {
 
       {cart.length > 0 && (
         <>
-          <ScrollArea className="max-h-48 mb-3 pr-2">
+          <ScrollArea className="flex-grow mb-3 pr-2"> {/* Item list is now flex-grow and scrollable */}
             <ul className="space-y-2">
               {cart.map((item) => (
                 <li key={item.id}>
@@ -208,8 +200,9 @@ export function Cart() {
             <ScrollBar orientation="vertical" />
           </ScrollArea>
 
+          {/* Elements below the scrollable item list */}
           {selectedCartItem && (
-            <div className="p-3 bg-primary/10 rounded-lg mb-3">
+            <div className="p-3 bg-primary/10 rounded-lg mb-3 mt-auto"> {/* mt-auto might be too aggressive here, let's test */}
               <div className="flex justify-between items-center">
                 <h4 className="font-bold text-primary text-sm truncate" title={selectedCartItem.name}>{selectedCartItem.name}</h4>
               </div>
@@ -285,12 +278,12 @@ export function Cart() {
             </div>
           )}
           {!selectedCartItem && cart.length > 0 && (
-            <p className="text-center text-muted-foreground my-8">Select an item from the list above to edit.</p>
+            <p className="text-center text-muted-foreground my-4">Select an item from the list above to edit.</p>
           )}
         </>
       )}
 
-      <div className="mt-auto">
+      <div className="mt-auto"> {/* This ensures the payment button is at the bottom */}
         <Button size="lg" className="w-full font-semibold" asChild>
           <Link href="/payment" className={cart.length === 0 ? "pointer-events-none opacity-50" : ""}>
             <CreditCard className="mr-2 h-5 w-5" />
