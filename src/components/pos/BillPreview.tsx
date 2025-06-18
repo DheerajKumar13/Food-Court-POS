@@ -1,3 +1,4 @@
+
 "use client";
 
 import { usePos } from '@/context/PosContext';
@@ -5,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/componen
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { Printer, DollarSign, Hash } from 'lucide-react'; // Hash for Item Code
+import { Printer, Hash } from 'lucide-react'; // Hash for Item Code, DollarSign removed
 import Image from 'next/image';
 
 export function BillPreview() {
@@ -101,7 +102,7 @@ export function BillPreview() {
           <Separator className="my-2" />
           <div className="flex justify-between font-bold text-lg text-primary items-center">
             <span>Total Amount:</span>
-            <span className="flex items-center"><DollarSign size={20} className="mr-1"/>{formatCurrency(totalAmount)}</span>
+            <span className="flex items-center">{formatCurrency(totalAmount)}</span>
           </div>
         </div>
       </CardContent>

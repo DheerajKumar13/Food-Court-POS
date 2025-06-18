@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { usePos } from '@/context/PosContext';
 import { Button } from '@/components/ui/button';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { ShoppingCart, DollarSign, CreditCard, Trash2 } from 'lucide-react';
+import { ShoppingCart, CreditCard, Trash2 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
@@ -213,7 +213,6 @@ export function Cart() {
         <div className="p-3 bg-primary/10 rounded-lg mb-3">
           <div className="flex justify-between items-center">
             <h4 className="font-bold text-primary text-sm truncate" title={selectedCartItem.name}>{selectedCartItem.name}</h4>
-            {/* Removed the detailed Qty x Price / Unit line */}
           </div>
         </div>
       )}
@@ -233,7 +232,6 @@ export function Cart() {
         <div className="flex justify-between items-center text-lg font-semibold">
           <span>Total:</span>
           <span className="text-primary flex items-center">
-            <DollarSign className="h-5 w-5 mr-1" />
             {formatCurrency(totalAmount + taxes)}
           </span>
         </div>
@@ -298,4 +296,3 @@ export function Cart() {
     </div>
   );
 }
-

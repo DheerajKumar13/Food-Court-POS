@@ -5,7 +5,7 @@ import { usePos } from '@/context/PosContext';
 // ItemCard is no longer used here, replaced by inline list item structure
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Button } from '@/components/ui/button';
-import { PlusCircle, Inbox, Tag, DollarSign } from 'lucide-react';
+import { PlusCircle, Inbox, Tag } from 'lucide-react';
 
 export function ItemDisplay() {
   const { items, selectedCategory, hasActiveCategorySelection, addToCart, formatCurrency } = usePos();
@@ -45,7 +45,6 @@ export function ItemDisplay() {
             <div className="flex-grow min-w-0">
               <p className="font-semibold text-card-foreground truncate" title={item.name}>{item.name}</p>
               <p className="text-sm text-primary flex items-center">
-                <DollarSign className="h-4 w-4 mr-1 opacity-80" />
                 {formatCurrency(item.price)}
               </p>
             </div>

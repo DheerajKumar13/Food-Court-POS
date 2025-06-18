@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import Image from 'next/image';
-import { PlusCircle, DollarSign } from 'lucide-react';
+import { PlusCircle } from 'lucide-react';
 import { usePos } from '@/context/PosContext';
 
 interface ItemCardProps {
@@ -59,7 +59,6 @@ export function ItemCard({ item }: ItemCardProps) {
       <CardContent className="p-4 flex-grow">
         <p className="text-sm text-muted-foreground h-10 overflow-hidden">{item.description}</p>
         <p className="text-lg font-semibold text-primary mt-2 flex items-center">
-          <DollarSign className="h-5 w-5 mr-1" />
           {formatCurrency(item.price)}
         </p>
       </CardContent>
@@ -83,4 +82,3 @@ export function ItemCard({ item }: ItemCardProps) {
     </Card>
   );
 }
-
