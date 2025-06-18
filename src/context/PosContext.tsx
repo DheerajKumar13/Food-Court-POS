@@ -18,8 +18,16 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const [hasActiveCategorySelection, setHasActiveCategorySelection] = useState<boolean>(false);
   const { toast } = useToast();
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amount);
+  const formatCurrency = (amount: number): string => {
+    if (typeof amount !== 'number' || isNaN(amount)) {
+      return '₹0.00'; // Default or error placeholder
+    }
+    // Manually prepend '₹' and use toLocaleString for number formatting.
+    const numberPart = amount.toLocaleString('en-IN', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    return `₹${numberPart}`;
   };
 
   const historicalSalesDataString = useMemo(() => {
@@ -173,3 +181,4 @@ export const usePos = (): PosContextType => {
   }
   return context;
 };
+
