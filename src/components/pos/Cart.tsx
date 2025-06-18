@@ -177,7 +177,7 @@ export function Cart() {
 
       {cart.length > 0 && (
         <>
-          <ScrollArea className="flex-grow mb-3 pr-2"> {/* Item list is now flex-grow and scrollable */}
+          <ScrollArea className="flex-grow min-h-0 mb-3 pr-2"> {/* MODIFIED: Added min-h-0 */}
             <ul className="space-y-2">
               {cart.map((item) => (
                 <li key={item.id}>
@@ -202,7 +202,7 @@ export function Cart() {
 
           {/* Elements below the scrollable item list */}
           {selectedCartItem && (
-            <div className="p-3 bg-primary/10 rounded-lg mb-3"> {/* Removed mt-auto */}
+            <div className="p-3 bg-primary/10 rounded-lg mb-3">
               <div className="flex justify-between items-center">
                 <h4 className="font-bold text-primary text-sm truncate" title={selectedCartItem.name}>{selectedCartItem.name}</h4>
               </div>
@@ -294,4 +294,3 @@ export function Cart() {
     </div>
   );
 }
-

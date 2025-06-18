@@ -16,7 +16,7 @@ export default function PosPage() {
       <main className="flex-grow container mx-auto px-4 py-6 overflow-hidden">
         {/* Adjusted height calculation to account for AppHeader and SalesTabBar (approx. 64px + 48px) */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[calc(100vh-100px-48px)]"> 
-          <div className="lg:col-span-1 flex flex-col h-full overflow-y-auto pr-2 pb-4 custom-scrollbar">
+          <div className="lg:col-span-1 flex flex-col h-full pr-2 pb-4"> {/* MODIFIED: Removed overflow-y-auto and custom-scrollbar */}
              <div className="flex-grow">
                 <Cart />
              </div>
