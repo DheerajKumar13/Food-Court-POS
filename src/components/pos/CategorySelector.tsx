@@ -4,11 +4,12 @@
 import { usePos } from '@/context/PosContext';
 import { Button } from '@/components/ui/button';
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import { Tag, Trash2 } from 'lucide-react'; 
-import { Separator } from '@/components/ui/separator'; 
+// import { Tag, Trash2 } from 'lucide-react'; // Tag is no longer needed here
+import { Trash2 } from 'lucide-react';
+import { Separator } from '@/components/ui/separator';
 
 export function CategorySelector() {
-  const { categories, selectedCategory, setSelectedCategory, clearCart, getActiveSaleName } = usePos(); 
+  const { categories, selectedCategory, setSelectedCategory, clearCart, getActiveSaleName } = usePos();
 
   return (
     <div className="p-4 bg-card rounded-lg shadow h-full flex flex-col"> {/* Made flex-col and h-full */}
@@ -21,11 +22,11 @@ export function CategorySelector() {
             className="w-full justify-start text-left"
             aria-pressed={selectedCategory === null}
           >
-            <Tag className="mr-2 h-4 w-4" />
+            {/* Tag icon removed */}
             All Items
           </Button>
           {categories.map((category) => {
-            const IconComponent = category.icon || Tag;
+            // IconComponent logic removed
             return (
               <Button
                 key={category.id}
@@ -34,7 +35,7 @@ export function CategorySelector() {
                 className="w-full justify-start text-left"
                 aria-pressed={selectedCategory === category.id}
               >
-                <IconComponent className="mr-2 h-4 w-4" />
+                {/* IconComponent removed */}
                 {category.name}
               </Button>
             );
@@ -42,11 +43,11 @@ export function CategorySelector() {
         </div>
         <ScrollBar orientation="vertical" />
       </ScrollArea>
-      <Separator className="my-4" /> 
-      <Button 
-        variant="destructive" 
-        size="sm" 
-        onClick={clearCart} 
+      <Separator className="my-4" />
+      <Button
+        variant="destructive"
+        size="sm"
+        onClick={clearCart}
         aria-label={`Clear items from ${getActiveSaleName()}`}
         className="w-full mt-auto"
       >
