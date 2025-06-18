@@ -150,9 +150,6 @@ export function Cart() {
     }
   };
 
-  const totalAmount = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const taxes = 0; 
-
   const isTrulyEmptyExperience = cart.length === 0 && pendingSales.length <= 1 && (pendingSales[0]?.items.length === 0 || pendingSales.length === 0);
 
   if (isTrulyEmptyExperience) {
@@ -208,25 +205,7 @@ export function Cart() {
             </div>
           )}
 
-          <Separator className="my-2" />
-
-          <div className="space-y-1 text-sm mb-3">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Subtotal:</span>
-              <span>{formatCurrency(totalAmount)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Taxes:</span>
-              <span>{formatCurrency(taxes)}</span>
-            </div>
-            <Separator className="my-1" />
-            <div className="flex justify-between text-lg font-semibold">
-              <span>Total:</span>
-              <span className="text-primary">
-                {formatCurrency(totalAmount + taxes)}
-              </span>
-            </div>
-          </div>
+          {/* Subtotal, Taxes, Total section removed */}
 
           {selectedCartItem && (
             <div className="grid grid-cols-4 gap-1 mb-3">
@@ -293,4 +272,3 @@ export function Cart() {
     </div>
   );
 }
-
