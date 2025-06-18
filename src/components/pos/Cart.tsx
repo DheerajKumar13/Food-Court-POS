@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { usePos } from '@/context/PosContext';
 import { Button } from '@/components/ui/button';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
@@ -34,24 +34,36 @@ export function Cart() {
   const [numpadInput, setNumpadInput] = useState<string>("");
   const [activeNumpadAction, setActiveNumpadAction] = useState<'qty' | 'discount'>('qty');
   const [numpadEntryStarted, setNumpadEntryStarted] = useState<boolean>(false);
+  const prevSelectedItemIdRef = useRef<string | null | undefined>();
 
 
   useEffect(() => {
-    // Initialize numpad when an item is selected or Qty mode is activated
+    const prevId = prevSelectedItemIdRef.current;
+    const currentId = selectedCartItem?.id;
+
     if (selectedCartItem && activeNumpadAction === 'qty') {
-      setNumpadInput(selectedCartItem.quantity.toString());
-      setNumpadEntryStarted(false); // Reset: next digit press will replace
+      // If the item ID changed OR if numpad wasn't started (initial selection for this item)
+      if (prevId !== currentId || !numpadEntryStarted) {
+        setNumpadInput(selectedCartItem.quantity.toString());
+        setNumpadEntryStarted(false); // Ready for replacement on next digit
+      }
+      // Else: Item ID is the same, and numpadEntryStarted is true.
+      // This means user is actively typing for this item.
+      // We do not reset numpadInput from selectedCartItem.quantity (numpadInput is master).
+      // We do not change numpadEntryStarted (it stays true).
     } else if (!selectedCartItem || activeNumpadAction !== 'qty') {
+      // No item selected, or not in quantity mode
       setNumpadInput("");
       setNumpadEntryStarted(false);
     }
-  }, [selectedCartItem, activeNumpadAction]);
+    prevSelectedItemIdRef.current = currentId;
+  }, [selectedCartItem, activeNumpadAction, numpadEntryStarted]); // numpadEntryStarted is a key dependency here
 
 
   useEffect(() => {
     // Update actual cart item quantity based on numpadInput
     if (!selectedCartItem || activeNumpadAction !== 'qty' || !numpadEntryStarted) {
-      // Don't update if no item selected, not in Qty mode, or user hasn't started typing/clearing
+      // Not ready or not in quantity mode, or user hasn't started a new entry sequence for this item
       return;
     }
 
@@ -65,11 +77,11 @@ export function Cart() {
     const newQuantity = parseFloat(currentDisplayValue);
 
     if (isNaN(newQuantity)) {
-      return; // Should not happen with controlled numpad
+      return; 
     }
 
     if (newQuantity <= 0) {
-      if (selectedCartItem.quantity !== 0) { // Check to avoid potential loops if already conceptually zero
+      if (selectedCartItem.quantity !== 0) { 
         removeFromCart(selectedCartItem.id);
       }
     } else {
@@ -82,19 +94,22 @@ export function Cart() {
 
   useEffect(() => {
     // Auto-select or clear selection based on cart changes
-    if (!selectedCartItem && cart.length > 0) {
-      const lastItem = cart[cart.length - 1];
-      setSelectedCartItem(lastItem);
-      // numpadEntryStarted will be set by the other useEffect via selectedCartItem change
-    } else if (selectedCartItem && !cart.find(i => i.id === selectedCartItem.id)) {
-      // Selected item was removed from cart
-      setSelectedCartItem(cart.length > 0 ? cart[cart.length - 1] : null);
-    } else if (selectedCartItem) {
-      // Refresh selectedCartItem if its details changed in the main cart array
-      const currentItemInCart = cart.find(i => i.id === selectedCartItem.id);
-      if (currentItemInCart && currentItemInCart.quantity !== selectedCartItem.quantity) {
-         setSelectedCartItem(currentItemInCart); // This will trigger the effect to update numpadInput
-      }
+    const currentActualCartItem = selectedCartItem ? cart.find(i => i.id === selectedCartItem.id) : undefined;
+
+    if (!selectedCartItem && cart.length > 0) { // Case 1: No item selected, cart not empty
+        const lastItem = cart[cart.length - 1];
+        setSelectedCartItem(lastItem);
+        // numpadInput & numpadEntryStarted will be handled by the selectedCartItem effect
+    } else if (selectedCartItem && !currentActualCartItem) { // Case 2: Selected item no longer in cart
+        const nextItemToSelect = cart.length > 0 ? cart[cart.length - 1] : null;
+        setSelectedCartItem(nextItemToSelect);
+        // numpadInput & numpadEntryStarted will be handled by the selectedCartItem effect
+    } else if (selectedCartItem && currentActualCartItem) { // Case 3: Selected item still in cart, check if it needs refresh
+        if (JSON.stringify(currentActualCartItem) !== JSON.stringify(selectedCartItem)) {
+            setSelectedCartItem(currentActualCartItem);
+            // numpadInput & numpadEntryStarted will be handled by the selectedCartItem effect
+            // if the change didn't originate from an active numpad entry for this item.
+        }
     }
   }, [cart, selectedCartItem]);
 
@@ -108,13 +123,13 @@ export function Cart() {
     if (activeNumpadAction === 'qty') {
       if (digit === '.' && activeNumpadAction === 'qty') return;
 
-      if (!numpadEntryStarted) { // First digit after selection/clear
+      if (!numpadEntryStarted) { 
         setNumpadInput(digit);
         setNumpadEntryStarted(true);
-      } else { // Appending to existing input
+      } else { 
         setNumpadInput(prevNumpadInput => {
-          if (prevNumpadInput === "0" && digit !== ".") return digit; // Avoid "01", "02"
-          if (prevNumpadInput.length >= 5 && prevNumpadInput !== "") return prevNumpadInput; // Limit length, allow empty to be replaced
+          if (prevNumpadInput === "0" && digit !== ".") return digit; 
+          if (prevNumpadInput.length >= 5 && prevNumpadInput !== "") return prevNumpadInput; 
           return prevNumpadInput + digit;
         });
       }
@@ -123,22 +138,21 @@ export function Cart() {
 
   const handleNumpadClearInput = () => {
     setNumpadInput("");
-    setNumpadEntryStarted(true); // After clearing, next digit starts a new number
+    setNumpadEntryStarted(true); 
   };
 
   const handleNumpadAction = (action: 'qty' | 'discount') => {
     setActiveNumpadAction(action);
-    // numpadInput and numpadEntryStarted will be handled by the useEffect listening to activeNumpadAction & selectedCartItem
     if (action === 'discount') {
-        setNumpadInput(""); // Clear input for discount mode
+        setNumpadInput(""); 
         setNumpadEntryStarted(true);
     }
+    // If action is 'qty', the useEffect for selectedCartItem will handle numpadInput and numpadEntryStarted
   };
 
   const handleDeleteSelectedItem = () => {
     if (selectedCartItem) {
       removeFromCart(selectedCartItem.id);
-      // selectedCartItem will be updated by the useEffect listening to cart changes
     }
   };
 
@@ -270,3 +284,4 @@ export function Cart() {
     </div>
   );
 }
+
