@@ -6,23 +6,23 @@ import { CategorySelector } from '@/components/pos/CategorySelector';
 import { ItemDisplay } from '@/components/pos/ItemDisplay';
 import { Cart } from '@/components/pos/Cart';
 import { Separator } from '@/components/ui/separator';
+import { SalesTabBar } from '@/components/pos/SalesTabBar'; // New Import
 
 export default function PosPage() {
   return (
     <div className="flex flex-col h-screen bg-background">
       <AppHeader />
+      <SalesTabBar /> {/* Sales Tab Bar added here */}
       <main className="flex-grow container mx-auto px-4 py-6 overflow-hidden">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[calc(100vh-100px)]"> {/* Adjusted height for header */}
-          {/* Left Column: Cart */}
+        {/* Adjusted height calculation to account for AppHeader and SalesTabBar (approx. 64px + 48px) */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[calc(100vh-100px-48px)]"> 
           <div className="lg:col-span-1 flex flex-col h-full overflow-y-auto pr-2 pb-4 custom-scrollbar">
-             <div className="flex-grow"> {/* Cart takes up available space */}
+             <div className="flex-grow">
                 <Cart />
              </div>
           </div>
-
-          {/* Right Column: Categories and Items */}
           <div className="lg:col-span-2 flex flex-col md:flex-row gap-6 h-full overflow-hidden">
-            <div className="w-full md:w-1/4 flex-shrink-0 h-full"> {/* Added h-full for CategorySelector parent */}
+            <div className="w-full md:w-1/4 flex-shrink-0 h-full">
               <CategorySelector />
             </div>
             <Separator orientation="vertical" className="hidden md:block mx-0" />
