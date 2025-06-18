@@ -1,3 +1,4 @@
+
 "use client";
 
 import type { Item } from '@/types';
@@ -66,6 +67,7 @@ export function ItemCard({ item }: ItemCardProps) {
         <div className="flex items-center space-x-2 w-full">
           <Input
             type="number"
+            inputMode="numeric"
             aria-label={`Quantity for ${item.name}`}
             value={quantity}
             onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
@@ -81,3 +83,4 @@ export function ItemCard({ item }: ItemCardProps) {
     </Card>
   );
 }
+
