@@ -10,11 +10,11 @@ import { Printer, Hash } from 'lucide-react';
 import Image from 'next/image';
 
 export function BillPreview() {
-  const { cart, formatCurrency, getActiveSaleName, activeSaleId } = usePos(); 
+  const { cart, formatCurrency, getActiveSaleName } = usePos(); 
   
-  const itemsToDisplay = cart; // Cart now reflects the active sale's items
-  const currentSaleDisplayId = activeSaleId ? activeSaleId.split('-').pop() : `PENDING-${new Date().getTime().toString().slice(-6)}`;
-  const activeSaleDisplayName = getActiveSaleName();
+  const itemsToDisplay = cart; 
+  const activeSaleDisplayName = getActiveSaleName(); // This will be "100", "101", etc.
+  const currentSaleDisplayId = activeSaleDisplayName; // Use the sale name as the display ID
 
   const subtotal = itemsToDisplay.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const taxRate = 0.08; 
@@ -25,7 +25,7 @@ export function BillPreview() {
     return (
       <Card className="w-full max-w-lg mx-auto">
         <CardHeader>
-          <CardTitle className="text-center text-primary">No Items in {activeSaleDisplayName}</CardTitle>
+          <CardTitle className="text-center text-primary">No Items in Sale {activeSaleDisplayName}</CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-center text-muted-foreground">Your current sale is empty. Add items to preview the bill.</p>
@@ -49,7 +49,7 @@ export function BillPreview() {
         </div>
         <p className="text-sm text-muted-foreground">Sale Receipt for: {activeSaleDisplayName}</p>
         <p className="text-xs text-muted-foreground mt-1">Date: {new Date().toLocaleString()}</p>
-        <p className="text-xs text-muted-foreground">Sale ID (short): {currentSaleDisplayId}</p>
+        <p className="text-xs text-muted-foreground">Sale ID: {currentSaleDisplayId}</p>
       </CardHeader>
       <CardContent className="p-6">
         <ScrollArea className="h-[300px] mb-4 pr-3">
@@ -138,3 +138,4 @@ export function BillPreview() {
     </Card>
   );
 }
+
