@@ -8,19 +8,20 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
-import { Save, Settings, Building, Palette, Receipt, Percent, SlidersHorizontal } from 'lucide-react'; // Added SlidersHorizontal
+import { Save, Settings, Building, Palette, Receipt, Percent, SlidersHorizontal, Ticket } from 'lucide-react';
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import type { ThemeSetting } from '@/types';
 
-type SettingSection = "companyName" | "appearance" | "billing" | "generalPosSettings"; // Added generalPosSettings
+type SettingSection = "companyName" | "appearance" | "billing" | "generalPosSettings";
 
 export default function SettingsPage() {
   const { 
     companyName, setCompanyName, 
     theme, setTheme,
     isTaxEnabled, setIsTaxEnabled,
-    taxRate, setTaxRate
+    taxRate, setTaxRate,
+    isTokenSystemEnabled, setIsTokenSystemEnabled
   } = usePos();
 
   const [currentCompanyName, setCurrentCompanyName] = useState(companyName);
@@ -68,7 +69,7 @@ export default function SettingsPage() {
     { id: "companyName", label: "Company Info", icon: Building },
     { id: "appearance", label: "Appearance", icon: Palette },
     { id: "billing", label: "Billing & Tax", icon: Receipt },
-    { id: "generalPosSettings", label: "General POS", icon: SlidersHorizontal }, // Added General POS Settings
+    { id: "generalPosSettings", label: "General POS Settings", icon: SlidersHorizontal },
   ];
 
   return (
@@ -252,8 +253,19 @@ export default function SettingsPage() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6 pt-6">
-                  <p className="text-muted-foreground">
-                    General POS settings will be available here in a future update. This might include default views, receipt options, or other operational preferences.
+                  <div className="flex items-center space-x-2">
+                    <Switch
+                      id="token-system-enable-switch"
+                      checked={isTokenSystemEnabled}
+                      onCheckedChange={setIsTokenSystemEnabled}
+                    />
+                    <Label htmlFor="token-system-enable-switch" className="text-base">Enable Token System</Label>
+                  </div>
+                  <p className="text-xs text-muted-foreground pl-8">
+                    When enabled, allows generating separate tokens for items based on their category.
+                  </p>
+                  <p className="text-muted-foreground mt-4">
+                    More general POS settings will be available here in a future update.
                   </p>
                 </CardContent>
               </Card>
@@ -269,4 +281,3 @@ const FormMessage = ({ children }: { children?: React.ReactNode }) => {
   if (!children) return null;
   return <p className="text-sm font-medium text-destructive">{children}</p>;
 };
-

@@ -13,6 +13,7 @@ const COMPANY_NAME_STORAGE_KEY = 'lorvenPosCompanyName';
 const THEME_STORAGE_KEY = 'lorvenPosTheme';
 const IS_TAX_ENABLED_STORAGE_KEY = 'lorvenPosIsTaxEnabled';
 const TAX_RATE_STORAGE_KEY = 'lorvenPosTaxRate';
+const IS_TOKEN_SYSTEM_ENABLED_STORAGE_KEY = 'lorvenPosIsTokenSystemEnabled';
 
 const DEFAULT_COMPANY_NAME = 'LorvenPOS';
 const DEFAULT_TAX_RATE = 0.08; // 8%
@@ -27,8 +28,9 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
   const [companyName, setCompanyNameState] = useState<string>(DEFAULT_COMPANY_NAME);
   const [theme, setThemeState] = useState<ThemeSetting>('system');
-  const [isTaxEnabled, setIsTaxEnabledState] = useState<boolean>(false); // Default tax to off
+  const [isTaxEnabled, setIsTaxEnabledState] = useState<boolean>(false);
   const [taxRate, setTaxRateState] = useState<number>(DEFAULT_TAX_RATE);
+  const [isTokenSystemEnabled, setIsTokenSystemEnabledState] = useState<boolean>(false);
 
 
   // Effect for Company Name
@@ -59,6 +61,14 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
       if (!isNaN(rate)) {
         setTaxRateState(rate);
       }
+    }
+  }, []);
+
+  // Effect for Token System Setting
+  useEffect(() => {
+    const storedIsTokenSystemEnabled = localStorage.getItem(IS_TOKEN_SYSTEM_ENABLED_STORAGE_KEY);
+    if (storedIsTokenSystemEnabled !== null) {
+      setIsTokenSystemEnabledState(JSON.parse(storedIsTokenSystemEnabled));
     }
   }, []);
 
@@ -130,6 +140,12 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     setTaxRateState(rate);
     localStorage.setItem(TAX_RATE_STORAGE_KEY, rate.toString());
     toast({ title: "Tax Rate Updated", description: `Sales tax rate set to ${(rate * 100).toFixed(2)}%.` });
+  }, [toast]);
+
+  const setIsTokenSystemEnabled = useCallback((enabled: boolean) => {
+    setIsTokenSystemEnabledState(enabled);
+    localStorage.setItem(IS_TOKEN_SYSTEM_ENABLED_STORAGE_KEY, JSON.stringify(enabled));
+    toast({ title: "Token System Updated", description: `Token system ${enabled ? 'enabled' : 'disabled'}.` });
   }, [toast]);
 
 
@@ -456,6 +472,8 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         setIsTaxEnabled,
         taxRate,
         setTaxRate,
+        isTokenSystemEnabled,
+        setIsTokenSystemEnabled,
       }}
     >
       {children}
@@ -470,4 +488,3 @@ export const usePos = (): PosContextType => {
   }
   return context;
 };
-
