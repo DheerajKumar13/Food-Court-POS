@@ -14,7 +14,7 @@ import type { CartItem } from '@/types';
 const NumpadButton = ({ children, onClick, className, variant = "outline" }: { children: React.ReactNode, onClick: () => void, className?: string, variant?: "default" | "secondary" | "outline" | "ghost" | "link" | "destructive" | null | undefined }) => (
   <Button
     variant={variant}
-    className={`text-xl h-16 w-full rounded-lg shadow-sm hover:shadow-md transition-shadow ${className}`}
+    className={`text-lg h-12 w-full rounded-lg shadow-sm hover:shadow-md transition-shadow ${className}`}
     onClick={onClick}
   >
     {children}
@@ -210,16 +210,11 @@ export function Cart() {
         </div>
       </div>
       
-      {/* Tabs for Customer, Internal Note, Actions - Placeholder */}
-      <div className="flex mb-2 border-b">
-        <Button variant="ghost" className="flex-1 rounded-b-none border-b-2 border-transparent hover:border-primary data-[active=true]:border-primary" data-active={false}>Customer</Button>
-        <Button variant="ghost" className="flex-1 rounded-b-none border-b-2 border-transparent hover:border-primary data-[active=true]:border-primary" data-active={false}>Internal Note</Button>
-        <Button variant="ghost" className="flex-1 rounded-b-none border-b-2 data-[active=true]:border-primary data-[active=true]:text-primary" data-active={true}>Actions</Button>
-      </div>
+      {/* Tabs for Customer, Internal Note, Actions removed */}
 
       {/* Numpad and Actions Area */}
       {selectedCartItem && (
-        <div className="grid grid-cols-4 gap-2 mb-3">
+        <div className="grid grid-cols-4 gap-1.5 mb-3"> {/* Reduced gap for tighter packing */}
           {/* Numpad */}
           <NumpadButton onClick={() => handleNumpadDigit("1")}>1</NumpadButton>
           <NumpadButton onClick={() => handleNumpadDigit("2")}>2</NumpadButton>
@@ -258,7 +253,7 @@ export function Cart() {
           <NumpadButton onClick={() => handleNumpadDigit("0")}>0</NumpadButton>
           <NumpadButton onClick={() => handleNumpadDigit(".")} className="bg-muted/50 hover:bg-muted">.</NumpadButton>
           <NumpadButton onClick={handleNumpadBackspace} variant="destructive" className="bg-destructive/80 hover:bg-destructive">
-            <Delete className="h-6 w-6" />
+            <Delete className="h-5 w-5" /> {/* Reduced icon size */}
           </NumpadButton>
         </div>
       )}
@@ -277,3 +272,4 @@ export function Cart() {
     </div>
   );
 }
+
