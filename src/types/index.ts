@@ -22,31 +22,47 @@ export interface CartItem extends Item {
 }
 
 export interface Sale {
-  id: string;
+  id: string; // This will now typically be the ID of the PendingSale that was completed
   items: CartItem[];
   totalAmount: number;
   date: string; // ISO string date
 }
 
+export interface PendingSale {
+  id: string;
+  name: string;
+  items: CartItem[];
+  createdAt: string; // ISO string date
+}
+
 export interface PosContextType {
   items: Item[];
   categories: Category[];
-  cart: CartItem[];
+  cart: CartItem[]; // Represents items of the *active* pending sale
   salesHistory: Sale[];
   historicalSalesDataString: string;
   addItemToContext: (item: Item) => void;
   editItemInContext: (item: Item) => void;
-  deleteItemFromContext: (itemId: string) => void; // Added deleteItemFromContext
+  deleteItemFromContext: (itemId: string) => void;
   addCategoryToContext: (category: Category) => void;
   deleteCategory: (categoryId: string) => void;
   addToCart: (item: Item, quantity: number) => void;
   removeFromCart: (itemId: string) => void;
   updateCartItemQuantity: (itemId: string, quantity: number) => void;
-  clearCart: () => void;
-  completeSale: () => string | null;
+  clearCart: () => void; // Clears the *active* pending sale's items
+  completeSale: () => string | null; // Completes the *active* pending sale
   selectedCategory: string | null;
   setSelectedCategory: (categoryId: string | null) => void;
   hasActiveCategorySelection: boolean;
   formatCurrency: (amount: number) => string;
   getItemById: (itemId: string) => Item | undefined;
+
+  // New properties for multi-sale management
+  pendingSales: PendingSale[];
+  activeSaleId: string | null;
+  startNewSale: () => string; // Returns ID of the new sale
+  switchToSale: (saleId: string) => void;
+  deletePendingSale: (saleId: string) => void;
+  renamePendingSale: (saleId: string, newName: string) => void;
+  getActiveSaleName: () => string;
 }

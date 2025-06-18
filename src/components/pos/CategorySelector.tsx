@@ -4,11 +4,11 @@
 import { usePos } from '@/context/PosContext';
 import { Button } from '@/components/ui/button';
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import { Tag, Trash2 } from 'lucide-react'; // Added Trash2
-import { Separator } from '@/components/ui/separator'; // Added Separator
+import { Tag, Trash2 } from 'lucide-react'; 
+import { Separator } from '@/components/ui/separator'; 
 
 export function CategorySelector() {
-  const { categories, selectedCategory, setSelectedCategory, clearCart } = usePos(); // Added clearCart
+  const { categories, selectedCategory, setSelectedCategory, clearCart, getActiveSaleName } = usePos(); 
 
   return (
     <div className="p-4 bg-card rounded-lg shadow h-full flex flex-col"> {/* Made flex-col and h-full */}
@@ -42,10 +42,16 @@ export function CategorySelector() {
         </div>
         <ScrollBar orientation="vertical" />
       </ScrollArea>
-      <Separator className="my-4" /> {/* Added Separator */}
-      <Button variant="destructive" size="sm" onClick={clearCart} aria-label="Clear current sale" className="w-full mt-auto"> {/* Added Clear Sale button */}
+      <Separator className="my-4" /> 
+      <Button 
+        variant="destructive" 
+        size="sm" 
+        onClick={clearCart} 
+        aria-label={`Clear items from ${getActiveSaleName()}`}
+        className="w-full mt-auto"
+      >
         <Trash2 className="mr-2 h-4 w-4" />
-        Clear Sale
+        Clear Sale ({getActiveSaleName()})
       </Button>
     </div>
   );

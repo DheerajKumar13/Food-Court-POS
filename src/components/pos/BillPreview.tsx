@@ -10,10 +10,11 @@ import { Printer, Hash } from 'lucide-react';
 import Image from 'next/image';
 
 export function BillPreview() {
-  const { cart, formatCurrency, salesHistory } = usePos(); 
+  const { cart, formatCurrency, getActiveSaleName, activeSaleId } = usePos(); 
   
-  const itemsToDisplay = cart;
-  const currentSaleId = `PENDING-${new Date().getTime().toString().slice(-6)}`; 
+  const itemsToDisplay = cart; // Cart now reflects the active sale's items
+  const currentSaleDisplayId = activeSaleId ? activeSaleId.split('-').pop() : `PENDING-${new Date().getTime().toString().slice(-6)}`;
+  const activeSaleDisplayName = getActiveSaleName();
 
   const subtotal = itemsToDisplay.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const taxRate = 0.08; 
@@ -24,10 +25,10 @@ export function BillPreview() {
     return (
       <Card className="w-full max-w-lg mx-auto">
         <CardHeader>
-          <CardTitle className="text-center text-primary">No Items in Cart</CardTitle>
+          <CardTitle className="text-center text-primary">No Items in {activeSaleDisplayName}</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-center text-muted-foreground">Your cart is empty. Add items to preview the bill.</p>
+          <p className="text-center text-muted-foreground">Your current sale is empty. Add items to preview the bill.</p>
         </CardContent>
       </Card>
     );
@@ -46,9 +47,9 @@ export function BillPreview() {
           <Printer className="h-10 w-10 text-primary mr-3" />
           <h1 className="text-3xl font-headline font-bold text-primary">LorvenPOS</h1>
         </div>
-        <p className="text-sm text-muted-foreground">Sale Receipt</p>
+        <p className="text-sm text-muted-foreground">Sale Receipt for: {activeSaleDisplayName}</p>
         <p className="text-xs text-muted-foreground mt-1">Date: {new Date().toLocaleString()}</p>
-        <p className="text-xs text-muted-foreground">Sale ID: {currentSaleId}</p>
+        <p className="text-xs text-muted-foreground">Sale ID (short): {currentSaleDisplayId}</p>
       </CardHeader>
       <CardContent className="p-6">
         <ScrollArea className="h-[300px] mb-4 pr-3">
@@ -96,7 +97,7 @@ export function BillPreview() {
             <span>{formatCurrency(taxAmount)}</span>
           </div>
           <Separator className="my-2" />
-          <div className="flex justify-between font-bold text-lg text-primary items-center">
+          <div className="flex justify-between font-bold text-lg text-primary">
             <span>Total Amount:</span>
             <span>{formatCurrency(totalAmount)}</span>
           </div>
@@ -137,4 +138,3 @@ export function BillPreview() {
     </Card>
   );
 }
-

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { AppHeader } from '@/components/pos/AppHeader';
@@ -11,46 +12,45 @@ import { useEffect } from 'react';
 
 
 export default function PaymentPage() {
-  const { completeSale, cart, formatCurrency } = usePos();
+  const { completeSale, cart, formatCurrency, getActiveSaleName } = usePos();
   const router = useRouter();
   const { toast } = useToast();
 
+  const activeSaleDisplayName = getActiveSaleName();
+
   useEffect(() => {
+    // cart reflects the active sale's items
     if (cart.length === 0) {
       toast({
         title: "Cart is Empty",
-        description: "Redirecting to main page as there's nothing to pay for.",
+        description: `The current sale (${activeSaleDisplayName}) is empty. Redirecting to main page.`,
         variant: "default"
       });
       router.push('/');
     }
-  }, [cart, router, toast]);
+  }, [cart, router, toast, activeSaleDisplayName]);
 
 
   const handlePrintAndComplete = () => {
-    const saleId = completeSale(); // This also clears the cart and adds to sales history
+    // completeSale now operates on the active pending sale
+    const saleId = completeSale(); 
     if (saleId) {
-      // Add a brief delay for the print dialog to appear naturally before navigation
-      // Using toast to inform user print is initiated
       toast({
         title: "Printing Bill",
-        description: `Sale ${saleId} completed. Your bill is being prepared for printing.`,
+        description: `Sale ${activeSaleDisplayName} (ID: ${saleId}) completed. Bill is being prepared.`,
         duration: 3000, 
       });
       
-      // Trigger browser print
       window.print();
       
-      // Navigate back to home page after print dialog is likely handled
-      // Could also use a promise or event listener for print completion if supported and needed
       setTimeout(() => {
         router.push('/');
-      }, 500); // Short delay to allow print dialog to appear.
+      }, 500); 
     } else {
        toast({
         variant: "destructive",
         title: "Sale Failed",
-        description: "Could not complete the sale. Please check your cart.",
+        description: `Could not complete ${activeSaleDisplayName}. Please check the cart.`,
       });
     }
   };
@@ -61,8 +61,8 @@ export default function PaymentPage() {
         <AppHeader />
         <main className="flex-grow container mx-auto px-4 py-8 flex flex-col items-center justify-center">
           <ShoppingBag className="w-24 h-24 text-muted-foreground mb-4" />
-          <h2 className="text-2xl font-headline mb-2">Cart is Empty</h2>
-          <p className="text-muted-foreground mb-6">There are no items to process for payment.</p>
+          <h2 className="text-2xl font-headline mb-2">Cart for {activeSaleDisplayName} is Empty</h2>
+          <p className="text-muted-foreground mb-6">There are no items to process for payment in the current sale.</p>
           <Button onClick={() => router.push('/')}>Back to Shopping</Button>
         </main>
       </div>
@@ -80,22 +80,22 @@ export default function PaymentPage() {
       <AppHeader />
       <main className="flex-grow container mx-auto px-4 py-8">
         <div className="flex flex-col items-center space-y-8">
-          <BillPreview />
+          <BillPreview /> {/* BillPreview is already aware of the active sale via usePos() */}
           <div className="w-full max-w-2xl p-6 bg-card rounded-lg shadow-lg">
             <div className="flex justify-between items-center mb-4">
-                <span className="text-xl font-semibold">Total Due:</span>
+                <span className="text-xl font-semibold">Total Due for {activeSaleDisplayName}:</span>
                 <span className="text-3xl font-bold text-primary">{formatCurrency(finalTotal)}</span>
             </div>
             <Button 
               onClick={handlePrintAndComplete} 
               className="w-full print-button-class" 
               size="lg"
-              aria-label="Confirm Payment and Print Bill"
+              aria-label={`Confirm Payment and Print Bill for ${activeSaleDisplayName}`}
             >
               <CheckCircle className="mr-2 h-6 w-6" /> Confirm Payment & Print Bill
             </Button>
              <p className="text-xs text-muted-foreground mt-4 text-center">
-              Clicking "Confirm Payment & Print Bill" will finalize the sale and open your system's print dialog.
+              Clicking this will finalize {activeSaleDisplayName} and open your system's print dialog.
             </p>
           </div>
         </div>
