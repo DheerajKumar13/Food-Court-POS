@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { usePos } from '@/context/PosContext';
 import { Button } from '@/components/ui/button';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { ShoppingCart, CreditCard, Trash2 } from 'lucide-react';
+import { ShoppingCart, CreditCard, Trash2, Delete } from 'lucide-react'; // Changed Backspace to Delete
 import Image from 'next/image';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
@@ -61,7 +61,7 @@ export function Cart() {
     }
   
     if (numpadInput === "" && hasUserTyped) {
-      // User has actively cleared the input (via Trash2 button or backspacing to empty).
+      // User has actively cleared the input (via clear button or backspacing to empty).
       // Do not remove the item yet. Wait for them to type a new quantity or "0".
       // The item remains selected, numpad visible.
       return;
@@ -114,14 +114,15 @@ export function Cart() {
 
   const handleNumpadDigit = (digit: string) => {
     if (activeNumpadAction === 'qty') {
-      if (digit === '.' && activeNumpadAction === 'qty') return;
+      if (digit === '.' && activeNumpadAction === 'qty') return; // No decimals for quantity
 
       setNumpadInput(prevNumpadInput => {
+        // If user hasn't typed yet (i.e., numpad shows item's current qty), first digit replaces.
         if (!hasUserTyped && prevNumpadInput !== "") { 
           return digit;
-        } else { 
-          if (prevNumpadInput === "0" && digit !== ".") return digit; 
-          if (prevNumpadInput.length >= 5 && activeNumpadAction === 'qty') return prevNumpadInput; 
+        } else { // User is actively typing, so append.
+          if (prevNumpadInput === "0" && digit !== ".") return digit; // Avoid "01", "02"
+          if (prevNumpadInput.length >= 5 && activeNumpadAction === 'qty') return prevNumpadInput; // Limit quantity length
           return prevNumpadInput + digit;
         }
       });
@@ -129,24 +130,25 @@ export function Cart() {
     }
   };
 
-  const handleNumpadBackspace = () => { // This is for the Trash2 clear button
+  const handleNumpadClearInput = () => { // This is for the clear input button (bin/Delete icon)
     setNumpadInput("");
-    setHasUserTyped(true); 
+    setHasUserTyped(true); // Indicate user has interacted to clear, ready for new input
   };
 
   const handleNumpadAction = (action: 'qty' | 'price' | 'discount') => {
     setActiveNumpadAction(action);
-    setHasUserTyped(false); 
+    setHasUserTyped(false); // Reset typing state when mode changes
   };
 
-  const handleDeleteSelectedItem = () => { 
+  const handleDeleteSelectedItem = () => { // For the "DEL" item button
     if (selectedCartItem) {
       removeFromCart(selectedCartItem.id);
+      // selectedCartItem will become null via useEffect if cart becomes empty or item not found
     }
   };
 
   const totalAmount = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const taxes = 0;
+  const taxes = 0; // Assuming taxes are calculated elsewhere or not applied here directly
 
   if (cart.length === 0 && !selectedCartItem) {
     return (
@@ -171,7 +173,7 @@ export function Cart() {
         Current Sale
       </h3>
 
-      <ScrollArea className="max-h-48 mb-3 pr-2">
+      <ScrollArea className="max-h-48 mb-3 pr-2"> {/* Adjusted max height for better balance */}
         <ul className="space-y-2">
           {cart.map((item) => (
             <li key={item.id}>
@@ -210,12 +212,14 @@ export function Cart() {
         <div className="p-3 bg-primary/10 rounded-lg mb-3">
           <div className="flex justify-between items-center">
             <h4 className="font-bold text-primary text-sm truncate" title={selectedCartItem.name}>{selectedCartItem.name}</h4>
+            {/* Removed the detailed Qty (mode) x Price line */}
           </div>
         </div>
       )}
 
       <Separator className="my-2" />
 
+      {/* Totals Display */}
       <div className="space-y-1 text-sm mb-3">
         <div className="flex justify-between">
           <span className="text-muted-foreground">Subtotal:</span>
@@ -226,7 +230,7 @@ export function Cart() {
           <span>{formatCurrency(taxes)}</span>
         </div>
         <Separator className="my-1" />
-        <div className="flex justify-between items-center text-lg font-semibold">
+        <div className="flex justify-between text-lg font-semibold">
           <span>Total:</span>
           <span className="text-primary">
             {formatCurrency(totalAmount + taxes)}
@@ -234,8 +238,9 @@ export function Cart() {
         </div>
       </div>
 
+      {/* Numpad Section - Only shows if an item is selected */}
       {selectedCartItem && (
-        <div className="grid grid-cols-4 gap-1.5 mb-3">
+        <div className="grid grid-cols-4 gap-1 mb-3"> {/* Reduced gap from 1.5 to 1 */}
           <NumpadButton onClick={() => handleNumpadDigit("1")}>1</NumpadButton>
           <NumpadButton onClick={() => handleNumpadDigit("2")}>2</NumpadButton>
           <NumpadButton onClick={() => handleNumpadDigit("3")}>3</NumpadButton>
@@ -254,7 +259,7 @@ export function Cart() {
             onClick={() => handleNumpadAction('discount')}
             variant={activeNumpadAction === 'discount' ? "default" : "outline"}
             className={activeNumpadAction === 'discount' ? "bg-primary text-primary-foreground" : ""}
-            disabled
+            disabled // Discount button disabled as per request
           >
             %
           </NumpadButton>
@@ -262,7 +267,7 @@ export function Cart() {
           <NumpadButton onClick={() => handleNumpadDigit("7")}>7</NumpadButton>
           <NumpadButton onClick={() => handleNumpadDigit("8")}>8</NumpadButton>
           <NumpadButton onClick={() => handleNumpadDigit("9")}>9</NumpadButton>
-          <NumpadButton
+          <NumpadButton // This is the "DEL" item button
             onClick={handleDeleteSelectedItem} 
             variant="destructive"
             className="bg-destructive/80 hover:bg-destructive"
@@ -273,8 +278,12 @@ export function Cart() {
           <NumpadButton onClick={() => { setNumpadInput("0"); setHasUserTyped(true); }} className="bg-muted/50 hover:bg-muted">+/-</NumpadButton>
           <NumpadButton onClick={() => handleNumpadDigit("0")}>0</NumpadButton>
           <NumpadButton onClick={() => handleNumpadDigit(".")} className="bg-muted/50 hover:bg-muted" disabled={activeNumpadAction === 'qty'}>.</NumpadButton>
-          <NumpadButton onClick={handleNumpadBackspace} variant="outline" className="border-destructive text-destructive hover:bg-destructive/10">
-            <Trash2 className="h-5 w-5" /> 
+          <NumpadButton // This is the clear input button
+            onClick={handleNumpadClearInput} 
+            variant="outline" 
+            className="border-destructive text-destructive hover:bg-destructive/10"
+          >
+            <Delete className="h-5 w-5" /> 
           </NumpadButton>
         </div>
       )}
@@ -282,7 +291,8 @@ export function Cart() {
         <p className="text-center text-muted-foreground my-8">Select an item from the list above to edit.</p>
       )}
 
-      <div className="mt-auto">
+      {/* Payment Button */}
+      <div className="mt-auto"> {/* Pushes payment button to the bottom */}
         <Button size="lg" className="w-full font-semibold" asChild>
           <Link href="/payment" className={cart.length === 0 ? "pointer-events-none opacity-50" : ""}>
             <CreditCard className="mr-2 h-5 w-5" />
@@ -293,4 +303,3 @@ export function Cart() {
     </div>
   );
 }
-
