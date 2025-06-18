@@ -8,10 +8,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
-import { Save, Settings, Building, Palette, Receipt, Percent, SlidersHorizontal, Ticket } from 'lucide-react';
+import { Save, Settings, Building, Palette, Receipt, Percent, SlidersHorizontal } from 'lucide-react';
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import type { ThemeSetting } from '@/types';
+import { useToast } from "@/hooks/use-toast";
 
 type SettingSection = "companyName" | "appearance" | "billing" | "generalPosSettings";
 
@@ -23,45 +24,58 @@ export default function SettingsPage() {
     taxRate, setTaxRate,
     isTokenSystemEnabled, setIsTokenSystemEnabled
   } = usePos();
+  const { toast } = useToast();
 
   const [currentCompanyName, setCurrentCompanyName] = useState(companyName);
   const [activeSection, setActiveSection] = useState<SettingSection>("companyName");
-  const [currentTaxRatePercentage, setCurrentTaxRatePercentage] = useState<string>((taxRate * 100).toFixed(2));
+  
+  // Local state for tax rate input
+  const [currentTaxRatePercentage, setCurrentTaxRatePercentage] = useState<string>("");
 
   useEffect(() => {
     setCurrentCompanyName(companyName);
   }, [companyName]);
 
+  // Initialize and sync local tax rate percentage with context
   useEffect(() => {
     setCurrentTaxRatePercentage((taxRate * 100).toFixed(2));
   }, [taxRate]);
+
 
   const handleSaveCompanyName = () => {
     setCompanyName(currentCompanyName);
   };
 
-  const handleThemeChange = (newTheme: ThemeSetting) => {
-    setTheme(newTheme);
+  const handleSaveAppearanceSettings = () => {
+    setTheme(theme); // Re-affirm current theme selection
+    toast({ title: "Appearance Settings Saved", description: "Your theme preferences have been saved." });
   };
 
-  const handleTaxRateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newPercentageStr = e.target.value;
-    setCurrentTaxRatePercentage(newPercentageStr);
-    const newPercentageNum = parseFloat(newPercentageStr);
+  const handleTaxRateInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setCurrentTaxRatePercentage(e.target.value);
+  };
+
+  const handleSaveTaxSettings = () => {
+    setIsTaxEnabled(isTaxEnabled); // Re-affirm toggle state
+
+    const newPercentageNum = parseFloat(currentTaxRatePercentage);
     if (!isNaN(newPercentageNum) && newPercentageNum >= 0 && newPercentageNum <= 100) {
       setTaxRate(newPercentageNum / 100);
-    } else if (newPercentageStr === "") {
-      // Allow clearing the input
+      // Toast for tax rate change is handled in PosContext's setTaxRate
+    } else {
+      toast({
+        variant: "destructive",
+        title: "Invalid Tax Rate",
+        description: "Please enter a valid percentage (0-100). Tax rate not saved.",
+      });
+      // Optionally revert to the last saved rate from context
+      setCurrentTaxRatePercentage((taxRate * 100).toFixed(2));
     }
   };
-  
-  const handleTaxRateBlur = () => {
-    const newPercentageNum = parseFloat(currentTaxRatePercentage);
-    if (isNaN(newPercentageNum) || newPercentageNum < 0 || newPercentageNum > 100) {
-      setCurrentTaxRatePercentage((taxRate * 100).toFixed(2));
-    } else {
-      setTaxRate(newPercentageNum / 100);
-    }
+
+  const handleSaveGeneralPosSettings = () => {
+    setIsTokenSystemEnabled(isTokenSystemEnabled); // Re-affirm toggle state
+    toast({ title: "General Settings Saved", description: "Your general POS preferences have been saved." });
   };
 
 
@@ -146,7 +160,7 @@ export default function SettingsPage() {
                     Appearance Settings
                   </CardTitle>
                   <CardDescription>
-                    Choose how LorvenPOS looks. Your preference is saved automatically.
+                    Choose how LorvenPOS looks. Your preference is saved automatically upon selection, click save to confirm.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6 pt-6">
@@ -154,7 +168,7 @@ export default function SettingsPage() {
                     <Label className="text-base">Theme Mode</Label>
                     <RadioGroup
                       value={theme}
-                      onValueChange={(value) => handleThemeChange(value as ThemeSetting)}
+                      onValueChange={(value) => setTheme(value as ThemeSetting)}
                       className="mt-2 space-y-2"
                     >
                       <div className="flex items-center space-x-2">
@@ -175,6 +189,12 @@ export default function SettingsPage() {
                     </p>
                   </div>
                 </CardContent>
+                <CardFooter>
+                  <Button onClick={handleSaveAppearanceSettings} size="lg" className="w-full md:w-auto ml-auto">
+                    <Save className="mr-2 h-5 w-5" />
+                    Save Appearance
+                  </Button>
+                </CardFooter>
               </Card>
             )}
 
@@ -208,18 +228,23 @@ export default function SettingsPage() {
                           id="tax-rate-input"
                           type="number"
                           value={currentTaxRatePercentage}
-                          onChange={handleTaxRateChange}
-                          onBlur={handleTaxRateBlur}
+                          onChange={handleTaxRateInputChange}
+                          // onBlur removed, saving is now explicit
                           placeholder="e.g., 8.00"
                           className="text-base w-32"
                           min="0"
                           max="100"
                           step="0.01"
                         />
-                         <FormMessage /> 
                       </div>
                     )}
                   </CardContent>
+                  <CardFooter>
+                    <Button onClick={handleSaveTaxSettings} size="lg" className="w-full md:w-auto ml-auto">
+                      <Save className="mr-2 h-5 w-5" />
+                      Save Tax Settings
+                    </Button>
+                  </CardFooter>
                 </Card>
                 
                 <Card className="w-full shadow-xl">
@@ -237,6 +262,7 @@ export default function SettingsPage() {
                       Subscription management and invoice history will be available here in a future update.
                     </p>
                   </CardContent>
+                  {/* No save button for placeholder content */}
                 </Card>
               </>
             )}
@@ -257,7 +283,7 @@ export default function SettingsPage() {
                     <Switch
                       id="token-system-enable-switch"
                       checked={isTokenSystemEnabled}
-                      onCheckedChange={setIsTokenSystemEnabled}
+                      onCheckedChange={setIsTokenSystemEnabled} // Updates context immediately
                     />
                     <Label htmlFor="token-system-enable-switch" className="text-base">Enable Token System</Label>
                   </div>
@@ -268,6 +294,12 @@ export default function SettingsPage() {
                     More general POS settings will be available here in a future update.
                   </p>
                 </CardContent>
+                <CardFooter>
+                  <Button onClick={handleSaveGeneralPosSettings} size="lg" className="w-full md:w-auto ml-auto">
+                    <Save className="mr-2 h-5 w-5" />
+                    Save General Settings
+                  </Button>
+                </CardFooter>
               </Card>
             )}
           </div>
@@ -276,8 +308,3 @@ export default function SettingsPage() {
     </div>
   );
 }
-
-const FormMessage = ({ children }: { children?: React.ReactNode }) => {
-  if (!children) return null;
-  return <p className="text-sm font-medium text-destructive">{children}</p>;
-};
