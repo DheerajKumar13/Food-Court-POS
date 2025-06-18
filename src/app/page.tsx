@@ -14,9 +14,9 @@ export default function PosPage() {
       <AppHeader />
       <SalesTabBar /> {/* Sales Tab Bar added here */}
       <main className="flex-grow container mx-auto px-4 py-6 overflow-hidden">
-        {/* Adjusted height calculation to account for AppHeader and SalesTabBar (approx. 64px + 48px) */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[calc(100vh-100px-48px)]"> 
-          <div className="lg:col-span-1 flex flex-col h-full pr-2 pb-4">
+        {/* Adjusted height calculation: AppHeader (64px) + SalesTabBar (48px) + main's py (48px) = 160px */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[calc(100vh-160px)]"> 
+          <div className="lg:col-span-1 flex flex-col h-full"> {/* Removed pr-2 pb-4, Cart has p-4 */}
              <div className="flex-grow min-h-0"> {/* MODIFIED: Added min-h-0 */}
                 <Cart />
              </div>
