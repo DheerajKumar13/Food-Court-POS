@@ -34,81 +34,68 @@ export function Cart() {
   const [numpadInput, setNumpadInput] = useState<string>("");
   const [activeNumpadAction, setActiveNumpadAction] = useState<'qty' | 'discount'>('qty');
   const [numpadEntryStarted, setNumpadEntryStarted] = useState<boolean>(false);
-  const prevSelectedItemIdRef = useRef<string | null | undefined>();
 
 
+  // Effect to sync the numpad display with the selected item.
+  // This runs ONLY when the selected item changes.
   useEffect(() => {
-    const prevId = prevSelectedItemIdRef.current;
-    const currentId = selectedCartItem?.id;
-
     if (selectedCartItem && activeNumpadAction === 'qty') {
-      // If the item ID changed OR if numpad wasn't started (initial selection for this item)
-      if (prevId !== currentId || !numpadEntryStarted) {
-        setNumpadInput(selectedCartItem.quantity.toString());
-        setNumpadEntryStarted(false); // Ready for replacement on next digit
-      }
-      // Else: Item ID is the same, and numpadEntryStarted is true.
-      // This means user is actively typing for this item.
-      // We do not reset numpadInput from selectedCartItem.quantity (numpadInput is master).
-      // We do not change numpadEntryStarted (it stays true).
-    } else if (!selectedCartItem || activeNumpadAction !== 'qty') {
-      // No item selected, or not in quantity mode
+      setNumpadInput(selectedCartItem.quantity.toString());
+      // A new selection always resets the entry mode, so the next digit press replaces the quantity.
+      setNumpadEntryStarted(false);
+    } else if (!selectedCartItem) {
       setNumpadInput("");
       setNumpadEntryStarted(false);
     }
-    prevSelectedItemIdRef.current = currentId;
-  }, [selectedCartItem, activeNumpadAction, numpadEntryStarted]); // numpadEntryStarted is a key dependency here
+  }, [selectedCartItem, activeNumpadAction]);
 
-
+  // Effect to update the cart quantity based on numpad input.
+  // This runs when the user is actively typing.
   useEffect(() => {
-    // Update actual cart item quantity based on numpadInput
-    if (!selectedCartItem || activeNumpadAction !== 'qty' || !numpadEntryStarted) {
-      // Not ready or not in quantity mode, or user hasn't started a new entry sequence for this item
+    // If entry hasn't started, the numpad was just synced. Don't treat this as a user action.
+    if (!numpadEntryStarted || !selectedCartItem) {
       return;
     }
 
     const currentDisplayValue = numpadInput;
 
+    // If input is empty (e.g., from clear button), wait for the next digit. Don't remove the item.
     if (currentDisplayValue === "") {
-      // If input is cleared, wait for new input or explicit delete. Don't remove item yet.
       return;
     }
 
     const newQuantity = parseFloat(currentDisplayValue);
 
     if (isNaN(newQuantity)) {
-      return; 
+      return; // Ignore invalid input
+    }
+    
+    // Only update if the quantity is actually different. This prevents redundant updates.
+    if (selectedCartItem.quantity === newQuantity) {
+      return;
     }
 
     if (newQuantity <= 0) {
-      if (selectedCartItem.quantity !== 0) { 
-        removeFromCart(selectedCartItem.id);
-      }
+      removeFromCart(selectedCartItem.id);
     } else {
-      if (selectedCartItem.quantity !== newQuantity) {
-        updateCartItemQuantity(selectedCartItem.id, newQuantity);
-      }
+      updateCartItemQuantity(selectedCartItem.id, newQuantity);
     }
-  }, [numpadInput, selectedCartItem, activeNumpadAction, numpadEntryStarted, updateCartItemQuantity, removeFromCart]);
+  }, [numpadInput, numpadEntryStarted, selectedCartItem, updateCartItemQuantity, removeFromCart]);
 
 
+  // Effect to auto-select or clear selection based on changes in the main cart array.
   useEffect(() => {
-    // Auto-select or clear selection based on cart changes
     const currentActualCartItem = selectedCartItem ? cart.find(i => i.id === selectedCartItem.id) : undefined;
 
     if (!selectedCartItem && cart.length > 0) { // Case 1: No item selected, cart not empty
         const lastItem = cart[cart.length - 1];
         setSelectedCartItem(lastItem);
-        // numpadInput & numpadEntryStarted will be handled by the selectedCartItem effect
     } else if (selectedCartItem && !currentActualCartItem) { // Case 2: Selected item no longer in cart
         const nextItemToSelect = cart.length > 0 ? cart[cart.length - 1] : null;
         setSelectedCartItem(nextItemToSelect);
-        // numpadInput & numpadEntryStarted will be handled by the selectedCartItem effect
-    } else if (selectedCartItem && currentActualCartItem) { // Case 3: Selected item still in cart, check if it needs refresh
+    } else if (selectedCartItem && currentActualCartItem) { // Case 3: Selected item still in cart, check if its data needs a refresh
         if (JSON.stringify(currentActualCartItem) !== JSON.stringify(selectedCartItem)) {
             setSelectedCartItem(currentActualCartItem);
-            // numpadInput & numpadEntryStarted will be handled by the selectedCartItem effect
-            // if the change didn't originate from an active numpad entry for this item.
         }
     }
   }, [cart, selectedCartItem]);
@@ -116,7 +103,7 @@ export function Cart() {
 
   const handleItemSelect = (item: CartItem) => {
     setSelectedCartItem(item);
-    // numpadInput and numpadEntryStarted will be set by the useEffect dependent on selectedCartItem
+    // The useEffect listening to selectedCartItem will handle syncing the numpad.
   };
 
   const handleNumpadDigit = (digit: string) => {
@@ -124,20 +111,24 @@ export function Cart() {
       if (digit === '.' && activeNumpadAction === 'qty') return;
 
       if (!numpadEntryStarted) { 
+        // This is the first digit press for this selection. Replace the current value.
         setNumpadInput(digit);
-        setNumpadEntryStarted(true);
       } else { 
+        // User is continuing to type a number. Append the digit.
         setNumpadInput(prevNumpadInput => {
           if (prevNumpadInput === "0" && digit !== ".") return digit; 
-          if (prevNumpadInput.length >= 5 && prevNumpadInput !== "") return prevNumpadInput; 
+          if (prevNumpadInput.length >= 5) return prevNumpadInput; 
           return prevNumpadInput + digit;
         });
       }
+      // Signal that user interaction with the numpad has begun for this selection.
+      setNumpadEntryStarted(true);
     }
   };
 
   const handleNumpadClearInput = () => {
     setNumpadInput("");
+    // Signal that this was a user action, so the empty input is intentional.
     setNumpadEntryStarted(true); 
   };
 
@@ -284,4 +275,3 @@ export function Cart() {
     </div>
   );
 }
-
