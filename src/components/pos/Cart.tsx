@@ -34,6 +34,7 @@ export function Cart() {
   const [numpadInput, setNumpadInput] = useState<string>("");
   const [activeNumpadAction, setActiveNumpadAction] = useState<'qty' | 'discount'>('qty');
   const [numpadEntryStarted, setNumpadEntryStarted] = useState<boolean>(false);
+  const prevCartLengthRef = useRef(cart.length);
 
 
   // Effect to sync the numpad display with the selected item.
@@ -85,19 +86,35 @@ export function Cart() {
 
   // Effect to auto-select or clear selection based on changes in the main cart array.
   useEffect(() => {
-    const currentActualCartItem = selectedCartItem ? cart.find(i => i.id === selectedCartItem.id) : undefined;
+    const newLength = cart.length;
+    const oldLength = prevCartLengthRef.current;
+    
+    // Case 1: A new, distinct item was added to the cart.
+    if (newLength > oldLength) {
+      const lastItem = cart[cart.length - 1];
+      setSelectedCartItem(lastItem);
+    } else {
+      // Handle other cases: item removal, quantity update, initial load.
+      const currentActualCartItem = selectedCartItem ? cart.find(i => i.id === selectedCartItem.id) : undefined;
 
-    if (!selectedCartItem && cart.length > 0) { // Case 1: No item selected, cart not empty
+      if (selectedCartItem && !currentActualCartItem) {
+        // Case 2: The previously selected item was removed from the cart. Select the new last item.
+        const nextItemToSelect = newLength > 0 ? cart[cart.length - 1] : null;
+        setSelectedCartItem(nextItemToSelect);
+      } else if (!selectedCartItem && newLength > 0) {
+        // Case 3: No item is selected, but the cart is not empty. Select the last item.
         const lastItem = cart[cart.length - 1];
         setSelectedCartItem(lastItem);
-    } else if (selectedCartItem && !currentActualCartItem) { // Case 2: Selected item no longer in cart
-        const nextItemToSelect = cart.length > 0 ? cart[cart.length - 1] : null;
-        setSelectedCartItem(nextItemToSelect);
-    } else if (selectedCartItem && currentActualCartItem) { // Case 3: Selected item still in cart, check if its data needs a refresh
+      } else if (selectedCartItem && currentActualCartItem) {
+        // Case 4: An item is selected and still exists. Check if its data (e.g., quantity) changed.
         if (JSON.stringify(currentActualCartItem) !== JSON.stringify(selectedCartItem)) {
             setSelectedCartItem(currentActualCartItem);
         }
+      }
     }
+
+    // Update the ref to the current length for the next render cycle.
+    prevCartLengthRef.current = newLength;
   }, [cart, selectedCartItem]);
 
 
@@ -275,3 +292,4 @@ export function Cart() {
     </div>
   );
 }
+
