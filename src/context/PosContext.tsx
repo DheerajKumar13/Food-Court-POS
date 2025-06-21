@@ -298,22 +298,22 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   }, [activeSaleId, pendingSales, toast]);
   
   const deletePendingSale = useCallback((saleIdToDelete: string) => {
-    setPendingSales(prevSales => {
-        if (prevSales.length <= 1) {
-            toast({ variant: "destructive", title: "Cannot Delete", description: "Cannot delete the last pending order." });
-            return prevSales;
-        }
+    if (pendingSales.length <= 1) {
+      toast({ variant: "destructive", title: "Cannot Delete", description: "Cannot delete the last pending order." });
+      return;
+    }
 
-        const saleBeingDeleted = prevSales.find(s => s.id === saleIdToDelete);
-        const updatedSales = prevSales.filter(s => s.id !== saleIdToDelete);
+    const saleBeingDeleted = pendingSales.find(s => s.id === saleIdToDelete);
+    const updatedSales = pendingSales.filter(s => s.id !== saleIdToDelete);
+    
+    setPendingSales(updatedSales);
 
-        if (activeSaleId === saleIdToDelete) {
-            setActiveSaleId(updatedSales.length > 0 ? updatedSales[0].id : null);
-        }
-        toast({ title: "Order Discarded", description: `Pending order "${saleBeingDeleted?.name || 'Unknown'}" discarded.` });
-        return updatedSales;
-    });
-  }, [activeSaleId, toast]);
+    if (activeSaleId === saleIdToDelete) {
+      setActiveSaleId(updatedSales.length > 0 ? updatedSales[0].id : null);
+    }
+    
+    toast({ title: "Order Discarded", description: `Pending order "${saleBeingDeleted?.name || 'Unknown'}" discarded.` });
+  }, [activeSaleId, pendingSales, toast]);
 
 
   const renamePendingSale = useCallback((saleIdToRename: string, newName: string) => {
