@@ -9,7 +9,7 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Printer, Hash } from 'lucide-react';
 
 export function BillPreview() {
-  const { cart, formatCurrency, getActiveSaleName, companyName, isTaxEnabled, taxRate } = usePos(); 
+  const { cart, formatCurrency, getActiveSaleName, companyName, companyAddress, isTaxEnabled, taxRate } = usePos(); 
   
   const itemsToDisplay = cart; 
   const activeSaleDisplayName = getActiveSaleName(); 
@@ -43,19 +43,20 @@ export function BillPreview() {
           <Printer className="h-10 w-10 text-primary mr-3" />
            <h1 className="text-3xl font-headline font-bold text-primary">{companyName}</h1>
         </div>
-        <p className="text-sm text-muted-foreground">Order: {activeSaleDisplayName}</p>
+        <p className="text-sm text-muted-foreground whitespace-pre-line">{companyAddress}</p>
+        <p className="text-sm text-muted-foreground mt-2">Order: {activeSaleDisplayName}</p>
         <p className="text-xs text-muted-foreground mt-1">Date: {new Date().toLocaleString()}</p>
         <p className="text-xs text-muted-foreground">Order ID (Ref): {currentSaleDisplayId}</p>
       </CardHeader>
       <CardContent className="p-6">
-        <ScrollArea className="h-[300px] mb-4 pr-3">
+        <ScrollArea className="h-[300px] mb-4 pr-3 scroll-area-for-print">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Item</TableHead>
-                <TableHead className="text-center">Qty</TableHead>
-                <TableHead className="text-right">Price</TableHead>
-                <TableHead className="text-right">Total</TableHead>
+                <TableHead className="item-col">Item</TableHead>
+                <TableHead className="text-center qty-col">Qty</TableHead>
+                <TableHead className="text-right price-col">Price</TableHead>
+                <TableHead className="text-right total-col">Total</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -98,97 +99,97 @@ export function BillPreview() {
       </CardFooter>
       <style jsx global>{`
         @media print {
-          /* Hide everything on the page */
+          /* General page setup */
           body, html {
             background: #fff;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
           }
-          body * {
+          body > *:not(.print-container) {
             visibility: hidden;
           }
-          
-          /* Make only the print container and its children visible */
           .print-container, .print-container * {
             visibility: visible;
           }
 
-          /* Reset page styles for printing */
+          /* 80mm Receipt layout */
           @page {
             size: 80mm;
             margin: 0;
           }
-          body {
-            margin: 0;
-            padding: 0;
-          }
-
-          /* Configure the print container for 80mm roll */
           .print-container {
             position: absolute;
             left: 0mm;
             top: 0mm;
-            width: 76mm; /* Adjusted for a better fit on 80mm paper */
-            padding: 2mm; /* Reduced padding for more content width */
-            font-size: 9pt; /* A good base font size for receipts */
-            font-family: 'Courier New', monospace; /* Monospaced font for alignment */
+            width: 76mm; 
+            padding: 2mm; 
+            font-family: 'Courier New', monospace; 
+            font-size: 9pt; 
             color: #000;
             box-shadow: none !important;
             border: none !important;
+            background: #fff !important;
           }
 
-          /* Ensure ScrollArea expands to show all items */
-          .print-container [data-radix-scroll-area-viewport] {
+          /* CRITICAL: Force ScrollArea content to be visible */
+          .print-container .scroll-area-for-print,
+          .print-container .scroll-area-for-print > div[data-radix-scroll-area-viewport] {
             height: auto !important;
-            overflow: visible !important;
+            overflow-y: visible !important;
           }
-           .print-container [class*="ScrollArea-root"] {
-              height: auto !important;
-              overflow: visible !important;
-          }
-
-          /* Hide scrollbars */
-          .print-container ::-webkit-scrollbar, .print-container [class*="ScrollBar"] {
+          .print-container [class*="ScrollBar"] {
             display: none !important;
           }
           
-          /* Hide buttons */
-          .print-container button {
-            display: none !important;
+          /* Header styling */
+          .print-container .flex.items-center.justify-center {
+            justify-content: flex-start !important;
           }
-
-          /* Style header */
           .print-container h1 {
-              font-size: 14pt;
-              font-weight: 700;
-              text-align: center;
-              margin-bottom: 5px;
-              font-family: 'Helvetica', sans-serif;
+            font-size: 14pt;
+            font-weight: 700;
+            margin: 0;
+            padding: 0;
+            font-family: 'Helvetica', sans-serif;
           }
           .print-container p {
               margin: 1px 0;
               text-align: center;
               font-size: 8pt;
           }
+          .print-container .text-muted-foreground {
+              color: #333 !important;
+          }
+          .print-container .whitespace-pre-line {
+              white-space: pre-line;
+              text-align: center;
+          }
           
-          /* Fine-tune table layout for receipt */
+          /* Table column widths */
+          .print-container th.item-col, .print-container td:first-child { width: 50%; text-align: left; }
+          .print-container th.qty-col, .print-container td:nth-child(2) { width: 10%; text-align: center; }
+          .print-container th.price-col, .print-container td:nth-child(3) { width: 20%; text-align: right; }
+          .print-container th.total-col, .print-container td:nth-child(4) { width: 20%; text-align: right; }
+          .print-container td { vertical-align: top; }
+          .print-container .font-code { font-size: 7pt; }
+
+          /* Table general styling */
           .print-container table {
             width: 100%;
             border-collapse: collapse;
             margin-top: 10px;
           }
           .print-container th, .print-container td {
-            padding: 3px 2px;
+            padding: 3px 1px;
             font-size: 9pt;
           }
           .print-container thead tr {
             border-top: 1px dashed #000;
             border-bottom: 1px dashed #000;
           }
-
-          /* Replicate Tailwind utilities for print */
-          .print-container .text-right { text-align: right; }
-          .print-container .text-center { text-align: center; }
-          .print-container .font-semibold { font-weight: 600; }
-          .print-container .font-bold { font-weight: 700; }
+          .print-container tbody tr {
+            border-bottom: 1px solid #eee;
+          }
 
           /* Totals section */
           .print-container .totals-section {
@@ -205,7 +206,6 @@ export function BillPreview() {
               font-size: 11pt;
            }
 
-
           /* Footer */
           .print-container .print-footer {
               text-align: center;
@@ -215,41 +215,19 @@ export function BillPreview() {
               border-top: 1px dashed #000;
           }
 
-          /* Remove card styling */
-          .print-container [class*="Card-root"] {
-              border: none;
-              box-shadow: none;
-              border-radius: 0;
-              padding: 0;
-              background: #fff;
+          /* Remove card/unnecessary on-screen styling */
+          .print-container [class*="Card"] {
+              border: none; box-shadow: none; border-radius: 0; padding: 0; background: #fff;
           }
           .print-container [class*="CardHeader"] {
-              padding: 0 0 10px 0;
-              text-align: center;
-              border-bottom: 1px dashed #000;
-              background: transparent;
+              padding: 0 0 10px 0; text-align: center; border-bottom: 1px dashed #000; background: transparent;
           }
-          .print-container [class*="CardContent"] {
-              padding: 0;
-          }
-          .print-container [class*="CardFooter"] {
-              padding: 0;
-          }
-          .print-container hr, .print-container [class*="Separator"] {
-              display: none;
-          }
-          .print-container [class*="text-primary"] {
-              color: #000 !important;
-          }
-          .print-container .text-muted-foreground {
-              color: #333 !important;
-          }
-          .print-container .font-code {
-              font-family: 'Courier New', monospace;
-          }
+          .print-container [class*="CardContent"] { padding: 0; }
+          .print-container [class*="CardFooter"] { padding: 0; }
+          .print-container hr, .print-container [class*="Separator"] { display: none; }
+          .print-container [class*="text-primary"] { color: #000 !important; }
         }
       `}</style>
     </Card>
   );
 }
-

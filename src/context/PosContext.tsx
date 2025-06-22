@@ -10,12 +10,14 @@ import { v4 as uuidv4 } from 'uuid'; // For generating unique IDs
 const PosContext = createContext<PosContextType | undefined>(undefined);
 
 const COMPANY_NAME_STORAGE_KEY = 'lorvenPosCompanyName';
+const COMPANY_ADDRESS_STORAGE_KEY = 'lorvenPosCompanyAddress';
 const THEME_STORAGE_KEY = 'lorvenPosTheme';
 const IS_TAX_ENABLED_STORAGE_KEY = 'lorvenPosIsTaxEnabled';
 const TAX_RATE_STORAGE_KEY = 'lorvenPosTaxRate';
 const IS_TOKEN_SYSTEM_ENABLED_STORAGE_KEY = 'lorvenPosIsTokenSystemEnabled';
 
 const DEFAULT_COMPANY_NAME = 'LorvenPOS';
+const DEFAULT_COMPANY_ADDRESS = '123 Tech Lane, Innovation City, 45678';
 const DEFAULT_TAX_RATE = 0.08; // 8%
 
 export const PosProvider = ({ children }: { children: ReactNode }) => {
@@ -27,17 +29,22 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const { toast } = useToast();
 
   const [companyName, setCompanyNameState] = useState<string>(DEFAULT_COMPANY_NAME);
+  const [companyAddress, setCompanyAddressState] = useState<string>(DEFAULT_COMPANY_ADDRESS);
   const [theme, setThemeState] = useState<ThemeSetting>('system');
   const [isTaxEnabled, setIsTaxEnabledState] = useState<boolean>(false);
   const [taxRate, setTaxRateState] = useState<number>(DEFAULT_TAX_RATE);
   const [isTokenSystemEnabled, setIsTokenSystemEnabledState] = useState<boolean>(false);
 
 
-  // Effect for Company Name
+  // Effect for Company Info
   useEffect(() => {
     const storedCompanyName = localStorage.getItem(COMPANY_NAME_STORAGE_KEY);
     if (storedCompanyName) {
       setCompanyNameState(storedCompanyName);
+    }
+    const storedCompanyAddress = localStorage.getItem(COMPANY_ADDRESS_STORAGE_KEY);
+    if (storedCompanyAddress) {
+      setCompanyAddressState(storedCompanyAddress);
     }
   }, []);
 
@@ -118,6 +125,14 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     localStorage.setItem(COMPANY_NAME_STORAGE_KEY, newName);
     toast({ title: "Company Name Updated", description: `Set to ${newName}` });
   }, [toast]);
+  
+  const setCompanyAddress = useCallback((address: string) => {
+    const newAddress = address.trim() === "" ? DEFAULT_COMPANY_ADDRESS : address;
+    setCompanyAddressState(newAddress);
+    localStorage.setItem(COMPANY_ADDRESS_STORAGE_KEY, newAddress);
+    toast({ title: "Company Address Updated" });
+  }, [toast]);
+
 
   const setTheme = useCallback((newTheme: ThemeSetting) => {
     setThemeState(newTheme);
@@ -302,17 +317,21 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
       toast({ variant: "destructive", title: "Cannot Delete", description: "Cannot delete the last pending order." });
       return;
     }
-
+  
     const saleBeingDeleted = pendingSales.find(s => s.id === saleIdToDelete);
+    if (!saleBeingDeleted) return;
+  
     const updatedSales = pendingSales.filter(s => s.id !== saleIdToDelete);
-    
     setPendingSales(updatedSales);
-
+  
     if (activeSaleId === saleIdToDelete) {
-      setActiveSaleId(updatedSales.length > 0 ? updatedSales[0].id : null);
+      // Find the next sale to activate. If the deleted one was last, activate the new last one.
+      const indexBeingDeleted = pendingSales.findIndex(s => s.id === saleIdToDelete);
+      const nextActiveSale = updatedSales[indexBeingDeleted] || updatedSales[updatedSales.length - 1] || updatedSales[0];
+      setActiveSaleId(nextActiveSale ? nextActiveSale.id : null);
     }
     
-    toast({ title: "Order Discarded", description: `Pending order "${saleBeingDeleted?.name || 'Unknown'}" discarded.` });
+    toast({ title: "Order Discarded", description: `Pending order "${saleBeingDeleted.name}" discarded.` });
   }, [activeSaleId, pendingSales, toast]);
 
 
@@ -466,6 +485,8 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         getActiveSaleName,
         companyName,
         setCompanyName,
+        companyAddress,
+        setCompanyAddress,
         theme,
         setTheme,
         isTaxEnabled,

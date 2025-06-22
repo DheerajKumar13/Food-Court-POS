@@ -68,9 +68,11 @@ export interface PosContextType {
   renamePendingSale: (saleId: string, newName: string) => void;
   getActiveSaleName: () => string;
 
-  // Company Name Setting
+  // Company Info Settings
   companyName: string;
   setCompanyName: (name: string) => void;
+  companyAddress: string;
+  setCompanyAddress: (address: string) => void;
 
   // Theme Setting
   theme: ThemeSetting;

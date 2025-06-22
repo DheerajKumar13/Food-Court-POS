@@ -13,12 +13,14 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import type { ThemeSetting } from '@/types';
 import { useToast } from "@/hooks/use-toast";
+import { Textarea } from '@/components/ui/textarea';
 
 type SettingSection = "companyName" | "appearance" | "billing" | "generalPosSettings";
 
 export default function SettingsPage() {
   const { 
     companyName, setCompanyName, 
+    companyAddress, setCompanyAddress,
     theme, setTheme,
     isTaxEnabled, setIsTaxEnabled,
     taxRate, setTaxRate,
@@ -27,27 +29,29 @@ export default function SettingsPage() {
   const { toast } = useToast();
 
   const [currentCompanyName, setCurrentCompanyName] = useState(companyName);
+  const [currentCompanyAddress, setCurrentCompanyAddress] = useState(companyAddress);
   const [activeSection, setActiveSection] = useState<SettingSection>("companyName");
   
-  // Local state for tax rate input
   const [currentTaxRatePercentage, setCurrentTaxRatePercentage] = useState<string>("");
 
   useEffect(() => {
     setCurrentCompanyName(companyName);
-  }, [companyName]);
+    setCurrentCompanyAddress(companyAddress);
+  }, [companyName, companyAddress]);
 
-  // Initialize and sync local tax rate percentage with context
   useEffect(() => {
     setCurrentTaxRatePercentage((taxRate * 100).toFixed(2));
   }, [taxRate]);
 
 
-  const handleSaveCompanyName = () => {
+  const handleSaveCompanyInfo = () => {
     setCompanyName(currentCompanyName);
+    setCompanyAddress(currentCompanyAddress);
+    // Individual toasts are fired from the context setters
   };
 
   const handleSaveAppearanceSettings = () => {
-    setTheme(theme); // Re-affirm current theme selection
+    setTheme(theme); 
     toast({ title: "Appearance Settings Saved", description: "Your theme preferences have been saved." });
   };
 
@@ -56,25 +60,23 @@ export default function SettingsPage() {
   };
 
   const handleSaveTaxSettings = () => {
-    setIsTaxEnabled(isTaxEnabled); // Re-affirm toggle state
+    setIsTaxEnabled(isTaxEnabled); 
 
     const newPercentageNum = parseFloat(currentTaxRatePercentage);
     if (!isNaN(newPercentageNum) && newPercentageNum >= 0 && newPercentageNum <= 100) {
       setTaxRate(newPercentageNum / 100);
-      // Toast for tax rate change is handled in PosContext's setTaxRate
     } else {
       toast({
         variant: "destructive",
         title: "Invalid Tax Rate",
         description: "Please enter a valid percentage (0-100). Tax rate not saved.",
       });
-      // Optionally revert to the last saved rate from context
       setCurrentTaxRatePercentage((taxRate * 100).toFixed(2));
     }
   };
 
   const handleSaveGeneralPosSettings = () => {
-    setIsTokenSystemEnabled(isTokenSystemEnabled); // Re-affirm toggle state
+    setIsTokenSystemEnabled(isTokenSystemEnabled); 
     toast({ title: "General Settings Saved", description: "Your general POS preferences have been saved." });
   };
 
@@ -126,7 +128,7 @@ export default function SettingsPage() {
                     Company Information
                   </CardTitle>
                   <CardDescription>
-                    Manage your company's name. This will appear in the header and on receipts.
+                    Manage your company's name and address. This will appear on receipts.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6 pt-6">
@@ -142,11 +144,24 @@ export default function SettingsPage() {
                       className="text-base"
                     />
                   </div>
+                   <div className="space-y-2">
+                    <Label htmlFor="company-address-input" className="text-base">
+                      Company Address
+                    </Label>
+                    <Textarea
+                      id="company-address-input"
+                      value={currentCompanyAddress}
+                      onChange={(e) => setCurrentCompanyAddress(e.target.value)}
+                      placeholder="123 Main Street..."
+                      className="text-base"
+                      rows={3}
+                    />
+                  </div>
                 </CardContent>
                 <CardFooter>
-                  <Button onClick={handleSaveCompanyName} size="lg" className="w-full md:w-auto ml-auto">
+                  <Button onClick={handleSaveCompanyInfo} size="lg" className="w-full md:w-auto ml-auto">
                     <Save className="mr-2 h-5 w-5" />
-                    Save Company Name
+                    Save Company Info
                   </Button>
                 </CardFooter>
               </Card>
@@ -229,7 +244,6 @@ export default function SettingsPage() {
                           type="number"
                           value={currentTaxRatePercentage}
                           onChange={handleTaxRateInputChange}
-                          // onBlur removed, saving is now explicit
                           placeholder="e.g., 8.00"
                           className="text-base w-32"
                           min="0"
@@ -262,7 +276,6 @@ export default function SettingsPage() {
                       Subscription management and invoice history will be available here in a future update.
                     </p>
                   </CardContent>
-                  {/* No save button for placeholder content */}
                 </Card>
               </>
             )}
@@ -283,7 +296,7 @@ export default function SettingsPage() {
                     <Switch
                       id="token-system-enable-switch"
                       checked={isTokenSystemEnabled}
-                      onCheckedChange={setIsTokenSystemEnabled} // Updates context immediately
+                      onCheckedChange={setIsTokenSystemEnabled}
                     />
                     <Label htmlFor="token-system-enable-switch" className="text-base">Enable Token System</Label>
                   </div>
