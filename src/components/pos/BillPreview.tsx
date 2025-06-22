@@ -100,16 +100,10 @@ export function BillPreview() {
       <style jsx global>{`
         @media print {
           /* General page setup */
-          body, html {
+          body {
             background: #fff;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
-          }
-          body > *:not(.print-container) {
-            display: none !important;
-          }
-          .print-container, .print-container * {
-            visibility: visible;
           }
 
           /* 80mm Receipt layout */
@@ -118,9 +112,7 @@ export function BillPreview() {
             margin: 0;
           }
           .print-container {
-            position: absolute;
-            left: 0mm;
-            top: 0mm;
+            position: static;
             width: 76mm; 
             padding: 2mm; 
             font-family: 'Courier New', monospace; 
@@ -142,8 +134,10 @@ export function BillPreview() {
           }
           
           /* Header styling */
-          .print-container .CardHeader, .print-container .CardHeader * {
+          .print-container .CardHeader {
              text-align: center !important;
+             padding: 0 0 10px 0;
+             border-bottom: 1px dashed #000;
           }
           .print-container .CardHeader .flex {
               justify-content: center !important;
@@ -153,7 +147,6 @@ export function BillPreview() {
             font-weight: 700;
             margin: 0;
             padding: 0;
-            font-family: 'Helvetica', sans-serif;
           }
           .print-container p {
               margin: 1px 0;
@@ -162,15 +155,12 @@ export function BillPreview() {
           .print-container .text-muted-foreground {
               color: #333 !important;
           }
-          .print-container .whitespace-pre-line {
-              white-space: pre-line;
-          }
           
           /* Table column widths */
-          .print-container th.item-col, .print-container td:first-child { width: 50%; text-align: left; vertical-align: top; }
-          .print-container th.qty-col, .print-container td:nth-child(2) { width: 10%; text-align: center; vertical-align: top; }
-          .print-container th.price-col, .print-container td:nth-child(3) { width: 20%; text-align: right; vertical-align: top; }
-          .print-container th.total-col, .print-container td:nth-child(4) { width: 20%; text-align: right; vertical-align: top; }
+          .print-container .item-col { width: 50%; text-align: left; }
+          .print-container .qty-col { width: 10%; text-align: center; }
+          .print-container .price-col { width: 20%; text-align: right; }
+          .print-container .total-col { width: 20%; text-align: right; }
           .print-container .font-code { font-size: 7pt; }
 
           /* Table general styling */
@@ -182,13 +172,11 @@ export function BillPreview() {
           .print-container th, .print-container td {
             padding: 3px 1px;
             font-size: 9pt;
+            vertical-align: top;
           }
           .print-container thead tr {
             border-top: 1px dashed #000;
             border-bottom: 1px dashed #000;
-          }
-          .print-container tbody tr {
-            border-bottom: 1px solid #eee;
           }
 
           /* Totals section */
@@ -196,11 +184,6 @@ export function BillPreview() {
             margin-top: 10px;
             padding-top: 5px;
             border-top: 1px dashed #000;
-          }
-          .print-container .totals-section > div {
-              display: flex;
-              justify-content: space-between;
-              padding: 1px 0;
           }
            .print-container .totals-section .font-bold {
               font-size: 11pt;
@@ -218,9 +201,6 @@ export function BillPreview() {
           /* Remove card/unnecessary on-screen styling */
           .print-container [class*="Card"] {
               border: none; box-shadow: none; border-radius: 0; padding: 0; background: #fff;
-          }
-          .print-container [class*="CardHeader"] {
-              padding: 0 0 10px 0; border-bottom: 1px dashed #000; background: transparent;
           }
           .print-container [class*="CardContent"] { padding: 0; }
           .print-container [class*="CardFooter"] { padding: 0; }

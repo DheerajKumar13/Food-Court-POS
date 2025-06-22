@@ -23,7 +23,7 @@ export function AppHeader() {
   ];
 
   return (
-    <header className="bg-card border-b sticky top-0 z-40 shadow-sm">
+    <header className="bg-card border-b sticky top-0 z-40 shadow-sm print:hidden">
       <div className="container mx-auto px-4 h-16 flex items-center justify-between">
         <Link href="/" className="text-2xl font-headline font-bold text-primary hover:opacity-80 transition-opacity">
           {companyName}
