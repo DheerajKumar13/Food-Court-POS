@@ -217,10 +217,12 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
   const formatCurrency = (amount: number): string => {
     const safeAmount = (typeof amount === 'number' && !isNaN(amount)) ? amount : 0;
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
+    // Manually prepend the Rupee symbol for guaranteed display.
+    const formattedAmount = new Intl.NumberFormat('en-IN', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
     }).format(safeAmount);
+    return `₹${formattedAmount}`;
   };
 
   const historicalSalesDataString = useMemo(() => {
@@ -513,7 +515,3 @@ export const usePos = (): PosContextType => {
   }
   return context;
 };
-
-    
-
-    
