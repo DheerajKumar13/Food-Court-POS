@@ -101,9 +101,9 @@ export function BillPreview() {
         @media print {
           /* General page setup */
           body {
-            background: #fff;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
+            background: #fff !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
 
           /* 80mm Receipt layout */
@@ -112,12 +112,12 @@ export function BillPreview() {
             margin: 0;
           }
           .print-container {
-            position: static;
-            width: 76mm; 
-            padding: 2mm; 
-            font-family: 'Courier New', monospace; 
-            font-size: 9pt; 
-            color: #000;
+            position: static !important;
+            width: 76mm !important; 
+            padding: 2mm !important; 
+            font-family: 'Courier New', monospace !important; 
+            font-size: 9pt !important; 
+            color: #000 !important;
             box-shadow: none !important;
             border: none !important;
             background: #fff !important;
@@ -136,21 +136,22 @@ export function BillPreview() {
           /* Header styling */
           .print-container .CardHeader {
              text-align: center !important;
-             padding: 0 0 10px 0;
-             border-bottom: 1px dashed #000;
+             padding: 0 0 10px 0 !important;
+             border-bottom: 1px dashed #000 !important;
+             background: #fff !important; /* Ensure white background */
           }
           .print-container .CardHeader .flex {
               justify-content: center !important;
           }
           .print-container h1 {
-            font-size: 14pt;
-            font-weight: 700;
-            margin: 0;
-            padding: 0;
+            font-size: 14pt !important;
+            font-weight: 700 !important;
+            margin: 0 !important;
+            padding: 0 !important;
           }
           .print-container p {
-              margin: 1px 0;
-              font-size: 8pt;
+              margin: 1px 0 !important;
+              font-size: 8pt !important;
           }
           .print-container .text-muted-foreground {
               color: #333 !important;
@@ -161,50 +162,58 @@ export function BillPreview() {
           .print-container .qty-col { width: 10%; text-align: center; }
           .print-container .price-col { width: 20%; text-align: right; }
           .print-container .total-col { width: 20%; text-align: right; }
-          .print-container .font-code { font-size: 7pt; }
+          .print-container .font-code { font-size: 7pt !important; }
 
           /* Table general styling */
           .print-container table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 10px;
+            width: 100% !important;
+            border-collapse: collapse !important;
+            margin-top: 10px !important;
           }
           .print-container th, .print-container td {
-            padding: 3px 1px;
-            font-size: 9pt;
-            vertical-align: top;
+            padding: 3px 1px !important;
+            font-size: 9pt !important;
+            vertical-align: top !important;
           }
           .print-container thead tr {
-            border-top: 1px dashed #000;
-            border-bottom: 1px dashed #000;
+            border-top: 1px dashed #000 !important;
+            border-bottom: 1px dashed #000 !important;
           }
 
           /* Totals section */
           .print-container .totals-section {
-            margin-top: 10px;
-            padding-top: 5px;
-            border-top: 1px dashed #000;
+            margin-top: 10px !important;
+            padding-top: 5px !important;
+            border-top: 1px dashed #000 !important;
           }
            .print-container .totals-section .font-bold {
-              font-size: 11pt;
+              font-size: 11pt !important;
            }
 
           /* Footer */
           .print-container .print-footer {
-              text-align: center;
-              margin-top: 15px;
-              padding-top: 5px;
-              font-size: 8pt;
-              border-top: 1px dashed #000;
+              text-align: center !important;
+              margin-top: 15px !important;
+              padding-top: 5px !important;
+              font-size: 8pt !important;
+              border-top: 1px dashed #000 !important;
           }
 
           /* Remove card/unnecessary on-screen styling */
-          .print-container [class*="Card"] {
-              border: none; box-shadow: none; border-radius: 0; padding: 0; background: #fff;
+          .print-container,
+          .print-container [class*="Card"], 
+          .print-container .hover\\:bg-muted\\/10:hover {
+            background-color: #fff !important;
           }
-          .print-container [class*="CardContent"] { padding: 0; }
-          .print-container [class*="CardFooter"] { padding: 0; }
-          .print-container hr, .print-container [class*="Separator"] { display: none; }
+          .print-container [class*="Card"] {
+              border: none !important; 
+              box-shadow: none !important; 
+              border-radius: 0 !important; 
+              padding: 0 !important;
+          }
+          .print-container [class*="CardContent"] { padding: 0 !important; }
+          .print-container [class*="CardFooter"] { padding: 0 !important; }
+          .print-container hr, .print-container [class*="Separator"] { display: none !important; }
           .print-container [class*="text-primary"] { color: #000 !important; }
         }
       `}</style>
