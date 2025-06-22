@@ -106,7 +106,7 @@ export function BillPreview() {
             print-color-adjust: exact;
           }
           body > *:not(.print-container) {
-            visibility: hidden;
+            display: none !important;
           }
           .print-container, .print-container * {
             visibility: visible;
@@ -135,15 +135,18 @@ export function BillPreview() {
           .print-container .scroll-area-for-print,
           .print-container .scroll-area-for-print > div[data-radix-scroll-area-viewport] {
             height: auto !important;
-            overflow-y: visible !important;
+            overflow: visible !important;
           }
           .print-container [class*="ScrollBar"] {
             display: none !important;
           }
           
           /* Header styling */
-          .print-container .flex.items-center.justify-center {
-            justify-content: flex-start !important;
+          .print-container .CardHeader, .print-container .CardHeader * {
+             text-align: center !important;
+          }
+          .print-container .CardHeader .flex {
+              justify-content: center !important;
           }
           .print-container h1 {
             font-size: 14pt;
@@ -154,7 +157,6 @@ export function BillPreview() {
           }
           .print-container p {
               margin: 1px 0;
-              text-align: center;
               font-size: 8pt;
           }
           .print-container .text-muted-foreground {
@@ -162,15 +164,13 @@ export function BillPreview() {
           }
           .print-container .whitespace-pre-line {
               white-space: pre-line;
-              text-align: center;
           }
           
           /* Table column widths */
-          .print-container th.item-col, .print-container td:first-child { width: 50%; text-align: left; }
-          .print-container th.qty-col, .print-container td:nth-child(2) { width: 10%; text-align: center; }
-          .print-container th.price-col, .print-container td:nth-child(3) { width: 20%; text-align: right; }
-          .print-container th.total-col, .print-container td:nth-child(4) { width: 20%; text-align: right; }
-          .print-container td { vertical-align: top; }
+          .print-container th.item-col, .print-container td:first-child { width: 50%; text-align: left; vertical-align: top; }
+          .print-container th.qty-col, .print-container td:nth-child(2) { width: 10%; text-align: center; vertical-align: top; }
+          .print-container th.price-col, .print-container td:nth-child(3) { width: 20%; text-align: right; vertical-align: top; }
+          .print-container th.total-col, .print-container td:nth-child(4) { width: 20%; text-align: right; vertical-align: top; }
           .print-container .font-code { font-size: 7pt; }
 
           /* Table general styling */
@@ -220,7 +220,7 @@ export function BillPreview() {
               border: none; box-shadow: none; border-radius: 0; padding: 0; background: #fff;
           }
           .print-container [class*="CardHeader"] {
-              padding: 0 0 10px 0; text-align: center; border-bottom: 1px dashed #000; background: transparent;
+              padding: 0 0 10px 0; border-bottom: 1px dashed #000; background: transparent;
           }
           .print-container [class*="CardContent"] { padding: 0; }
           .print-container [class*="CardFooter"] { padding: 0; }
