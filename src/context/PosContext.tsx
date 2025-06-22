@@ -216,14 +216,13 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
 
   const formatCurrency = (amount: number): string => {
-    if (typeof amount !== 'number' || isNaN(amount)) {
-        return '₹0.00';
-    }
-    const numberPart = amount.toLocaleString('en-IN', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-    });
-    return `₹${numberPart}`;
+    const safeAmount = (typeof amount === 'number' && !isNaN(amount)) ? amount : 0;
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(safeAmount);
   };
 
   const historicalSalesDataString = useMemo(() => {
@@ -369,7 +368,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const addToCart = useCallback((item: Item, quantity: number) => {
     if (!activeSaleId) return;
     if (quantity <= 0) {
-      toast({ variant: "destructive", title: "Invalid Quantity", description: "Quantity must be > 0." }); return;
+       return;
     }
     
     const currentActiveSaleItems = pendingSales.find(s => s.id === activeSaleId)?.items || [];
@@ -386,7 +385,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         newItems = [...currentActiveSaleItems, { ...item, quantity }];
     }
     updateActiveSaleItems(newItems);
-  }, [activeSaleId, pendingSales, toast, updateActiveSaleItems]);
+  }, [activeSaleId, pendingSales, updateActiveSaleItems]);
 
   const removeFromCart = useCallback((itemId: string) => {
     if (!activeSaleId) return;
