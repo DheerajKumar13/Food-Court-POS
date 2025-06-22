@@ -75,7 +75,7 @@ export function BillPreview() {
           <ScrollBar orientation="vertical" />
         </ScrollArea>
         <Separator className="my-4" />
-        <div className="space-y-1 text-sm">
+        <div className="space-y-1 text-sm totals-section">
           <div className="flex justify-between">
             <span>Subtotal:</span>
             <span>{formatCurrency(subtotal)}</span>
@@ -93,39 +93,162 @@ export function BillPreview() {
           </div>
         </div>
       </CardContent>
-      <CardFooter className="text-center text-xs text-muted-foreground p-6 border-t">
+      <CardFooter className="text-center text-xs text-muted-foreground p-6 border-t print-footer">
         Thank you for your purchase!
       </CardFooter>
       <style jsx global>{`
         @media print {
+          /* Hide everything on the page */
+          body, html {
+            background: #fff;
+          }
           body * {
             visibility: hidden;
           }
+          
+          /* Make only the print container and its children visible */
           .print-container, .print-container * {
             visibility: visible;
           }
+
+          /* Reset page styles for printing */
+          @page {
+            size: 80mm;
+            margin: 0;
+          }
+          body {
+            margin: 0;
+            padding: 0;
+          }
+
+          /* Configure the print container for 80mm roll */
           .print-container {
             position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
-            max-width: 100%;
+            left: 0mm;
+            top: 0mm;
+            width: 70mm; /* A bit less than 80mm for margins */
+            padding: 5mm; /* Padding inside the receipt */
+            font-size: 9pt; /* A good base font size for receipts */
+            font-family: 'Courier New', monospace; /* Monospaced font for alignment */
+            color: #000;
             box-shadow: none !important;
             border: none !important;
           }
-          .print-container ::-webkit-scrollbar {
-            display: none;
+
+          /* Ensure ScrollArea expands to show all items */
+          .print-container [data-radix-scroll-area-viewport] {
+            height: auto !important;
+            overflow: visible !important;
           }
-          .print-container [class*="ScrollArea"] {
-             height: auto !important; 
-             overflow: visible !important;
+           .print-container [class*="ScrollArea-root"] {
+              height: auto !important;
+              overflow: visible !important;
           }
-          .print-container button:not(.print-button-class) { 
+
+          /* Hide scrollbars */
+          .print-container ::-webkit-scrollbar, .print-container [class*="ScrollBar"] {
             display: none !important;
+          }
+          
+          /* Hide buttons */
+          .print-container button {
+            display: none !important;
+          }
+
+          /* Style header */
+          .print-container h1 {
+              font-size: 14pt;
+              font-weight: 700;
+              text-align: center;
+              margin-bottom: 5px;
+              font-family: 'Helvetica', sans-serif;
+          }
+          .print-container p {
+              margin: 1px 0;
+              text-align: center;
+              font-size: 8pt;
+          }
+          
+          /* Fine-tune table layout for receipt */
+          .print-container table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+          }
+          .print-container th, .print-container td {
+            padding: 3px 2px;
+            font-size: 9pt;
+          }
+          .print-container thead tr {
+            border-top: 1px dashed #000;
+            border-bottom: 1px dashed #000;
+          }
+
+          /* Replicate Tailwind utilities for print */
+          .print-container .text-right { text-align: right; }
+          .print-container .text-center { text-align: center; }
+          .print-container .font-semibold { font-weight: 600; }
+          .print-container .font-bold { font-weight: 700; }
+
+          /* Totals section */
+          .print-container .totals-section {
+            margin-top: 10px;
+            padding-top: 5px;
+            border-top: 1px dashed #000;
+          }
+          .print-container .totals-section > div {
+              display: flex;
+              justify-content: space-between;
+              padding: 1px 0;
+          }
+           .print-container .totals-section .font-bold {
+              font-size: 11pt;
+           }
+
+
+          /* Footer */
+          .print-container .print-footer {
+              text-align: center;
+              margin-top: 15px;
+              padding-top: 5px;
+              font-size: 8pt;
+              border-top: 1px dashed #000;
+          }
+
+          /* Remove card styling */
+          .print-container [class*="Card-root"] {
+              border: none;
+              box-shadow: none;
+              border-radius: 0;
+              padding: 0;
+              background: #fff;
+          }
+          .print-container [class*="CardHeader"] {
+              padding: 0 0 10px 0;
+              text-align: center;
+              border-bottom: 1px dashed #000;
+              background: transparent;
+          }
+          .print-container [class*="CardContent"] {
+              padding: 0;
+          }
+          .print-container [class*="CardFooter"] {
+              padding: 0;
+          }
+          .print-container hr, .print-container [class*="Separator"] {
+              display: none;
+          }
+          .print-container [class*="text-primary"] {
+              color: #000 !important;
+          }
+          .print-container .text-muted-foreground {
+              color: #333 !important;
+          }
+          .print-container .font-code {
+              font-family: 'Courier New', monospace;
           }
         }
       `}</style>
     </Card>
   );
 }
-
