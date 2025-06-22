@@ -83,6 +83,10 @@ export interface PosContextType {
   setIsTaxEnabled: (enabled: boolean) => void;
   taxRate: number; // Stored as a decimal, e.g., 0.08 for 8%
   setTaxRate: (rate: number) => void;
+  
+  // UPI Setting
+  upiId: string;
+  setUpiId: (id: string) => void;
 
   // Token System Setting
   isTokenSystemEnabled: boolean;

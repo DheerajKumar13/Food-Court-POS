@@ -14,11 +14,13 @@ const COMPANY_ADDRESS_STORAGE_KEY = 'lorvenPosCompanyAddress';
 const THEME_STORAGE_KEY = 'lorvenPosTheme';
 const IS_TAX_ENABLED_STORAGE_KEY = 'lorvenPosIsTaxEnabled';
 const TAX_RATE_STORAGE_KEY = 'lorvenPosTaxRate';
+const UPI_ID_STORAGE_KEY = 'lorvenPosUpiId';
 const IS_TOKEN_SYSTEM_ENABLED_STORAGE_KEY = 'lorvenPosIsTokenSystemEnabled';
 
 const DEFAULT_COMPANY_NAME = 'LorvenPOS';
 const DEFAULT_COMPANY_ADDRESS = '123 Tech Lane, Innovation City, 45678';
 const DEFAULT_TAX_RATE = 0.08; // 8%
+const DEFAULT_UPI_ID = 'your-upi-id@example';
 
 export const PosProvider = ({ children }: { children: ReactNode }) => {
   const [items, setItems] = useState<Item[]>(MOCK_ITEMS);
@@ -33,10 +35,11 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const [theme, setThemeState] = useState<ThemeSetting>('system');
   const [isTaxEnabled, setIsTaxEnabledState] = useState<boolean>(false);
   const [taxRate, setTaxRateState] = useState<number>(DEFAULT_TAX_RATE);
+  const [upiId, setUpiIdState] = useState<string>(DEFAULT_UPI_ID);
   const [isTokenSystemEnabled, setIsTokenSystemEnabledState] = useState<boolean>(false);
 
 
-  // Effect for Company Info
+  // Effect for Company Info & UPI
   useEffect(() => {
     const storedCompanyName = localStorage.getItem(COMPANY_NAME_STORAGE_KEY);
     if (storedCompanyName) {
@@ -45,6 +48,10 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     const storedCompanyAddress = localStorage.getItem(COMPANY_ADDRESS_STORAGE_KEY);
     if (storedCompanyAddress) {
       setCompanyAddressState(storedCompanyAddress);
+    }
+    const storedUpiId = localStorage.getItem(UPI_ID_STORAGE_KEY);
+    if (storedUpiId) {
+      setUpiIdState(storedUpiId);
     }
   }, []);
 
@@ -143,19 +150,21 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const setIsTaxEnabled = useCallback((enabled: boolean) => {
     setIsTaxEnabledState(enabled);
     localStorage.setItem(IS_TAX_ENABLED_STORAGE_KEY, JSON.stringify(enabled));
-    toast({ title: "Tax Setting Updated", description: `Sales tax ${enabled ? 'enabled' : 'disabled'}.` });
-  }, [toast]);
+  }, []);
 
   const setTaxRate = useCallback((rate: number) => {
-    // Assuming rate is passed as decimal, e.g., 0.08 for 8%
     if (isNaN(rate) || rate < 0 || rate > 1) {
-        toast({ variant: "destructive", title: "Invalid Tax Rate", description: "Rate must be between 0 and 1 (e.g., 0.08 for 8%)." });
-        return;
+        return; // Validation handled in settings page
     }
     setTaxRateState(rate);
     localStorage.setItem(TAX_RATE_STORAGE_KEY, rate.toString());
-    toast({ title: "Tax Rate Updated", description: `Sales tax rate set to ${(rate * 100).toFixed(2)}%.` });
-  }, [toast]);
+  }, []);
+
+  const setUpiId = useCallback((id: string) => {
+    const newUpiId = id.trim() === "" ? DEFAULT_UPI_ID : id;
+    setUpiIdState(newUpiId);
+    localStorage.setItem(UPI_ID_STORAGE_KEY, newUpiId);
+  }, []);
 
   const setIsTokenSystemEnabled = useCallback((enabled: boolean) => {
     setIsTokenSystemEnabledState(enabled);
@@ -325,7 +334,6 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     setPendingSales(updatedSales);
   
     if (activeSaleId === saleIdToDelete) {
-      // Find the next sale to activate. If the deleted one was last, activate the new last one.
       const indexBeingDeleted = pendingSales.findIndex(s => s.id === saleIdToDelete);
       const nextActiveSale = updatedSales[indexBeingDeleted] || updatedSales[updatedSales.length - 1] || updatedSales[0];
       setActiveSaleId(nextActiveSale ? nextActiveSale.id : null);
@@ -359,9 +367,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
 
   const addToCart = useCallback((item: Item, quantity: number) => {
-    if (!activeSaleId) {
-        toast({ variant: "destructive", title: "Error", description: "No active order." }); return;
-    }
+    if (!activeSaleId) return;
     if (quantity <= 0) {
       toast({ variant: "destructive", title: "Invalid Quantity", description: "Quantity must be > 0." }); return;
     }
@@ -380,7 +386,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         newItems = [...currentActiveSaleItems, { ...item, quantity }];
     }
     updateActiveSaleItems(newItems);
-  }, [activeSaleId, pendingSales, toast, getActiveSaleName, updateActiveSaleItems]);
+  }, [activeSaleId, pendingSales, toast, updateActiveSaleItems]);
 
   const removeFromCart = useCallback((itemId: string) => {
     if (!activeSaleId) return;
@@ -432,20 +438,20 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     
     const completedSaleName = activeSaleInstance.name;
     
-    setPendingSales(prev => {
-        const updatedSales = prev.filter(s => s.id !== activeSaleId);
-        if (updatedSales.length > 0) {
-            setActiveSaleId(updatedSales[0].id);
-        } else {
-            const newInitialSaleId = `SALE-${uuidv4().substring(0, 8).toUpperCase()}`;
-            const newSaleName = saleNameCounterRef.current.toString();
-            saleNameCounterRef.current++;
-            const newDefaultSale: PendingSale = { id: newInitialSaleId, name: newSaleName, items: [], createdAt: new Date().toISOString() };
-            setActiveSaleId(newDefaultSale.id);
-            return [newDefaultSale]; 
-        }
-        return updatedSales;
-    });
+    const remainingSales = pendingSales.filter(s => s.id !== activeSaleId);
+    if (remainingSales.length > 0) {
+      const indexToDelete = pendingSales.findIndex(s => s.id === activeSaleId);
+      const nextIndex = indexToDelete >= remainingSales.length ? remainingSales.length - 1 : indexToDelete;
+      setActiveSaleId(remainingSales[nextIndex].id);
+      setPendingSales(remainingSales);
+    } else {
+      const newInitialSaleId = `SALE-${uuidv4().substring(0, 8).toUpperCase()}`;
+      const newSaleName = saleNameCounterRef.current.toString();
+      saleNameCounterRef.current++;
+      const newDefaultSale: PendingSale = { id: newInitialSaleId, name: newSaleName, items: [], createdAt: new Date().toISOString() };
+      setPendingSales([newDefaultSale]);
+      setActiveSaleId(newDefaultSale.id);
+    }
 
     toast({ title: "Order Completed!", description: `Order ${completedSaleName} recorded. Total: ${formatCurrency(totalAmount)}` });
     return newSaleRecord.id;
@@ -492,6 +498,8 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         setIsTaxEnabled,
         taxRate,
         setTaxRate,
+        upiId,
+        setUpiId,
         isTokenSystemEnabled,
         setIsTokenSystemEnabled,
       }}

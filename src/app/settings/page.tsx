@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
-import { Save, Settings, Building, Palette, Receipt, Percent, SlidersHorizontal } from 'lucide-react';
+import { Save, Settings, Building, Palette, Receipt, Percent, SlidersHorizontal, ReceiptText } from 'lucide-react';
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import type { ThemeSetting } from '@/types';
@@ -24,6 +24,7 @@ export default function SettingsPage() {
     theme, setTheme,
     isTaxEnabled, setIsTaxEnabled,
     taxRate, setTaxRate,
+    upiId, setUpiId,
     isTokenSystemEnabled, setIsTokenSystemEnabled
   } = usePos();
   const { toast } = useToast();
@@ -33,11 +34,13 @@ export default function SettingsPage() {
   const [activeSection, setActiveSection] = useState<SettingSection>("companyName");
   
   const [currentTaxRatePercentage, setCurrentTaxRatePercentage] = useState<string>("");
+  const [currentUpiId, setCurrentUpiId] = useState(upiId);
 
   useEffect(() => {
     setCurrentCompanyName(companyName);
     setCurrentCompanyAddress(companyAddress);
-  }, [companyName, companyAddress]);
+    setCurrentUpiId(upiId);
+  }, [companyName, companyAddress, upiId]);
 
   useEffect(() => {
     setCurrentTaxRatePercentage((taxRate * 100).toFixed(2));
@@ -59,20 +62,26 @@ export default function SettingsPage() {
     setCurrentTaxRatePercentage(e.target.value);
   };
 
-  const handleSaveTaxSettings = () => {
-    setIsTaxEnabled(isTaxEnabled); 
+  const handleSaveBillingSettings = () => {
+    setIsTaxEnabled(isTaxEnabled);
 
     const newPercentageNum = parseFloat(currentTaxRatePercentage);
     if (!isNaN(newPercentageNum) && newPercentageNum >= 0 && newPercentageNum <= 100) {
       setTaxRate(newPercentageNum / 100);
-    } else {
+    } else if (currentTaxRatePercentage.trim() !== "" && isTaxEnabled) {
       toast({
         variant: "destructive",
         title: "Invalid Tax Rate",
-        description: "Please enter a valid percentage (0-100). Tax rate not saved.",
+        description: "Please enter a valid percentage (0-100). Tax rate was not saved.",
       });
-      setCurrentTaxRatePercentage((taxRate * 100).toFixed(2));
+      // Do not revert, let user correct it.
+      return; // Stop saving if tax is enabled but rate is invalid
+    } else {
+        // If tax is disabled, or input is empty, don't validate, just save other settings.
     }
+    
+    setUpiId(currentUpiId);
+    toast({ title: "Billing Settings Saved", description: "Your tax and payment settings have been updated." });
   };
 
   const handleSaveGeneralPosSettings = () => {
@@ -84,7 +93,7 @@ export default function SettingsPage() {
   const settingSections: { id: SettingSection; label: string; icon: React.ElementType }[] = [
     { id: "companyName", label: "Company Info", icon: Building },
     { id: "appearance", label: "Appearance", icon: Palette },
-    { id: "billing", label: "Billing & Tax", icon: Receipt },
+    { id: "billing", label: "Billing & Tax", icon: ReceiptText },
     { id: "generalPosSettings", label: "General POS Settings", icon: SlidersHorizontal },
   ];
 
@@ -218,11 +227,11 @@ export default function SettingsPage() {
                 <Card className="w-full shadow-xl">
                   <CardHeader>
                     <CardTitle className="text-2xl font-headline text-primary flex items-center">
-                      <Percent className="mr-2 h-6 w-6" />
-                      Tax Settings
+                       <ReceiptText className="mr-2 h-6 w-6" />
+                       Billing & Payments
                     </CardTitle>
                     <CardDescription>
-                      Configure sales tax for your transactions.
+                       Configure sales tax and UPI payment details for your transactions.
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-6 pt-6">
@@ -252,11 +261,26 @@ export default function SettingsPage() {
                         />
                       </div>
                     )}
+                    <div className="space-y-2">
+                      <Label htmlFor="upi-id-input" className="text-base">
+                        UPI ID (for QR Code Payments)
+                      </Label>
+                      <Input
+                          id="upi-id-input"
+                          value={currentUpiId}
+                          onChange={(e) => setCurrentUpiId(e.target.value)}
+                          placeholder="your-id@bank"
+                          className="text-base"
+                      />
+                      <p className="text-xs text-muted-foreground pt-1">
+                          Enter your UPI Virtual Payment Address (VPA). This will be used to generate a scannable QR code on the bill.
+                      </p>
+                    </div>
                   </CardContent>
                   <CardFooter>
-                    <Button onClick={handleSaveTaxSettings} size="lg" className="w-full md:w-auto ml-auto">
+                    <Button onClick={handleSaveBillingSettings} size="lg" className="w-full md:w-auto ml-auto">
                       <Save className="mr-2 h-5 w-5" />
-                      Save Tax Settings
+                      Save Billing Settings
                     </Button>
                   </CardFooter>
                 </Card>

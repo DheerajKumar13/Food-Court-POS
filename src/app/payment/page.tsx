@@ -76,11 +76,11 @@ export default function PaymentPage() {
 
 
   return (
-    <div className="flex flex-col min-h-screen bg-muted/20">
-      <AppHeader />
+    <div className="flex flex-col min-h-screen bg-muted/20 print:bg-white">
+      <AppHeader className="print:hidden" />
       <main className="flex-grow container mx-auto px-4 py-8">
         <div className="flex flex-col items-center space-y-8">
-          <BillPreview /> {/* BillPreview is already aware of the active sale via usePos() */}
+          <BillPreview />
           <div className="w-full max-w-2xl p-6 bg-card rounded-lg shadow-lg print:hidden">
             <div className="flex justify-between items-center mb-4">
                 <span className="text-xl font-semibold">Total Due for {activeSaleDisplayName}:</span>

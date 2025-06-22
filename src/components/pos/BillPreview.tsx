@@ -10,8 +10,10 @@ import { Printer, Hash } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import QRCode from 'qrcode';
 
+const DEFAULT_UPI_ID_PLACEHOLDER = 'your-upi-id@example';
+
 export function BillPreview() {
-  const { cart, formatCurrency, getActiveSaleName, companyName, companyAddress, isTaxEnabled, taxRate } = usePos();
+  const { cart, formatCurrency, getActiveSaleName, companyName, companyAddress, isTaxEnabled, taxRate, upiId } = usePos();
   const [qrCodeUrl, setQrCodeUrl] = useState<string | null>(null);
   
   const itemsToDisplay = cart; 
@@ -27,8 +29,10 @@ export function BillPreview() {
   const totalAmount = subtotal + taxAmount;
 
   useEffect(() => {
-    if (totalAmount > 0) {
-      QRCode.toDataURL(`Total Amount: ${formatCurrency(totalAmount)}`, { width: 128, margin: 1 })
+    if (totalAmount > 0 && upiId && upiId !== DEFAULT_UPI_ID_PLACEHOLDER) {
+      const upiUrl = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(companyName)}&am=${totalAmount.toFixed(2)}&cu=INR&tn=Order%20${encodeURIComponent(currentSaleDisplayId)}`;
+
+      QRCode.toDataURL(upiUrl, { width: 128, margin: 1 })
         .then(setQrCodeUrl)
         .catch(err => {
           console.error('Failed to generate QR code:', err);
@@ -37,7 +41,7 @@ export function BillPreview() {
     } else {
         setQrCodeUrl(null);
     }
-  }, [totalAmount, formatCurrency]);
+  }, [totalAmount, formatCurrency, upiId, companyName, currentSaleDisplayId]);
 
 
   if (itemsToDisplay.length === 0) {
@@ -55,7 +59,7 @@ export function BillPreview() {
   
   return (
     <Card className="w-full max-w-2xl mx-auto shadow-2xl print-container">
-      <CardHeader className="text-center bg-muted/20 p-6">
+      <CardHeader className="text-center bg-muted/20 p-6 print:bg-white">
         <div className="flex items-center justify-center mb-2">
           <Printer className="h-10 w-10 text-primary mr-3" />
            <h1 className="text-3xl font-headline font-bold text-primary">{companyName}</h1>
@@ -116,29 +120,26 @@ export function BillPreview() {
       <CardFooter className="flex flex-col items-center justify-center text-xs text-muted-foreground p-6 border-t print-footer">
         {qrCodeUrl && (
           <div className="mb-4 qr-code-container text-center">
-            <img src={qrCodeUrl} alt="QR code for total amount" className="mx-auto" />
-            <p className="mt-1">Scan for details</p>
+            <img src={qrCodeUrl} alt="UPI Payment QR Code" className="mx-auto" />
+            <p className="mt-1">Scan to Pay</p>
           </div>
         )}
         Thank you for your purchase!
       </CardFooter>
       <style jsx global>{`
         @media print {
-          /* General page setup */
           body {
             background: #fff !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
-
-          /* 80mm Receipt layout */
           @page {
             size: 80mm;
             margin: 0;
           }
           .print-container {
-            position: static !important;
             width: 76mm !important;
+            min-height: 100vh;
             padding: 2mm !important;
             font-family: 'Courier New', monospace !important;
             font-size: 9pt !important;
@@ -147,8 +148,6 @@ export function BillPreview() {
             border: none !important;
             background: #fff !important;
           }
-
-          /* CRITICAL: Force ScrollArea content to be visible */
           .print-container .scroll-area-for-print,
           .print-container .scroll-area-for-print > div[data-radix-scroll-area-viewport] {
             height: auto !important;
@@ -157,8 +156,6 @@ export function BillPreview() {
           .print-container [class*="ScrollBar"] {
             display: none !important;
           }
-          
-          /* Header styling */
           .print-container .CardHeader {
              text-align: center !important;
              padding: 0 0 10px 0 !important;
@@ -181,15 +178,11 @@ export function BillPreview() {
           .print-container .text-muted-foreground {
               color: #333 !important;
           }
-          
-          /* Table column widths */
-          .print-container .item-col { width: 50%; text-align: left; }
+          .print-container .item-col { width: 45%; text-align: left; padding-right: 5px; }
           .print-container .qty-col { width: 10%; text-align: center; }
           .print-container .price-col { width: 20%; text-align: right; }
-          .print-container .total-col { width: 20%; text-align: right; }
+          .print-container .total-col { width: 25%; text-align: right; }
           .print-container .font-code { font-size: 7pt !important; }
-
-          /* Table general styling */
           .print-container table {
             width: 100% !important;
             border-collapse: collapse !important;
@@ -199,13 +192,12 @@ export function BillPreview() {
             padding: 3px 1px !important;
             font-size: 9pt !important;
             vertical-align: top !important;
+            word-break: break-all;
           }
           .print-container thead tr {
             border-top: 1px dashed #000 !important;
             border-bottom: 1px dashed #000 !important;
           }
-
-          /* Totals section */
           .print-container .totals-section {
             margin-top: 10px !important;
             padding-top: 5px !important;
@@ -214,8 +206,6 @@ export function BillPreview() {
            .print-container .totals-section .font-bold {
               font-size: 11pt !important;
            }
-
-          /* Footer */
           .print-container .print-footer {
               text-align: center !important;
               margin-top: 15px !important;
@@ -223,15 +213,12 @@ export function BillPreview() {
               font-size: 8pt !important;
               border-top: 1px dashed #000 !important;
           }
-
           .print-container .qr-code-container img {
-            width: 96px !important; /* ~2.5cm */
+            width: 96px !important;
             height: 96px !important;
             display: block;
             margin: 0 auto;
           }
-
-          /* Remove card/unnecessary on-screen styling */
           .print-container,
           .print-container [class*="Card"], 
           .print-container .hover\\:bg-muted\\/10:hover {
