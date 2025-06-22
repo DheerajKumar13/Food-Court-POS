@@ -217,10 +217,12 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
   const formatCurrency = (amount: number): string => {
     const safeAmount = (typeof amount === 'number' && !isNaN(amount)) ? amount : 0;
-    const formattedAmount = new Intl.NumberFormat('en-IN', {
+    // Format to 2 decimal places and add commas for thousands using a standard locale.
+    const formattedAmount = safeAmount.toLocaleString('en-US', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
-    }).format(safeAmount);
+    });
+    // Manually prepend the Rupee symbol.
     return `₹${formattedAmount}`;
   };
 
