@@ -4,15 +4,15 @@
 @tailwind utilities;
 
 body {
-  font-family: 'PT Sans', sans-serif; /* Default body font */
+  font-family: 'Inter', sans-serif; /* Default body font */
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: 'Poppins', sans-serif; /* Default headline font */
+  font-family: 'Inter', sans-serif; /* Default headline font */
 }
 
 code, pre {
-  font-family: 'Source Code Pro', monospace; /* Default code font */
+  font-family: 'Inter', monospace; /* Default code font */
 }
 
 @layer base {
@@ -119,4 +119,3 @@ code, pre {
 ::-webkit-scrollbar-thumb:hover {
   background: hsl(var(--muted-foreground) / 0.7);
 }
-
