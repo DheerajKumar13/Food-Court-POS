@@ -7,9 +7,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Printer, Hash } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import QRCode from 'qrcode';
 
 export function BillPreview() {
-  const { cart, formatCurrency, getActiveSaleName, companyName, companyAddress, isTaxEnabled, taxRate } = usePos(); 
+  const { cart, formatCurrency, getActiveSaleName, companyName, companyAddress, isTaxEnabled, taxRate } = usePos();
+  const [qrCodeUrl, setQrCodeUrl] = useState<string | null>(null);
   
   const itemsToDisplay = cart; 
   const activeSaleDisplayName = getActiveSaleName(); 
@@ -22,6 +25,20 @@ export function BillPreview() {
     taxAmount = subtotal * taxRate;
   }
   const totalAmount = subtotal + taxAmount;
+
+  useEffect(() => {
+    if (totalAmount > 0) {
+      QRCode.toDataURL(`Total Amount: ${formatCurrency(totalAmount)}`, { width: 128, margin: 1 })
+        .then(setQrCodeUrl)
+        .catch(err => {
+          console.error('Failed to generate QR code:', err);
+          setQrCodeUrl(null);
+        });
+    } else {
+        setQrCodeUrl(null);
+    }
+  }, [totalAmount, formatCurrency]);
+
 
   if (itemsToDisplay.length === 0) {
     return (
@@ -77,10 +94,12 @@ export function BillPreview() {
         </ScrollArea>
         <Separator className="my-4" />
         <div className="space-y-1 text-sm totals-section">
-          <div className="flex justify-between">
-            <span>Subtotal:</span>
-            <span>{formatCurrency(subtotal)}</span>
-          </div>
+          {isTaxEnabled && (
+            <div className="flex justify-between">
+              <span>Subtotal:</span>
+              <span>{formatCurrency(subtotal)}</span>
+            </div>
+          )}
           {isTaxEnabled && (
             <div className="flex justify-between">
               <span>Tax ({ (taxRate * 100).toFixed(2) }%):</span>
@@ -94,7 +113,13 @@ export function BillPreview() {
           </div>
         </div>
       </CardContent>
-      <CardFooter className="text-center text-xs text-muted-foreground p-6 border-t print-footer">
+      <CardFooter className="flex flex-col items-center justify-center text-xs text-muted-foreground p-6 border-t print-footer">
+        {qrCodeUrl && (
+          <div className="mb-4 qr-code-container text-center">
+            <img src={qrCodeUrl} alt="QR code for total amount" className="mx-auto" />
+            <p className="mt-1">Scan for details</p>
+          </div>
+        )}
         Thank you for your purchase!
       </CardFooter>
       <style jsx global>{`
@@ -113,10 +138,10 @@ export function BillPreview() {
           }
           .print-container {
             position: static !important;
-            width: 76mm !important; 
-            padding: 2mm !important; 
-            font-family: 'Courier New', monospace !important; 
-            font-size: 9pt !important; 
+            width: 76mm !important;
+            padding: 2mm !important;
+            font-family: 'Courier New', monospace !important;
+            font-size: 9pt !important;
             color: #000 !important;
             box-shadow: none !important;
             border: none !important;
@@ -138,7 +163,7 @@ export function BillPreview() {
              text-align: center !important;
              padding: 0 0 10px 0 !important;
              border-bottom: 1px dashed #000 !important;
-             background: #fff !important; /* Ensure white background */
+             background: #fff !important;
           }
           .print-container .CardHeader .flex {
               justify-content: center !important;
@@ -197,6 +222,13 @@ export function BillPreview() {
               padding-top: 5px !important;
               font-size: 8pt !important;
               border-top: 1px dashed #000 !important;
+          }
+
+          .print-container .qr-code-container img {
+            width: 96px !important; /* ~2.5cm */
+            height: 96px !important;
+            display: block;
+            margin: 0 auto;
           }
 
           /* Remove card/unnecessary on-screen styling */
