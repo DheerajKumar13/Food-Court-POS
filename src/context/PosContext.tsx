@@ -392,9 +392,9 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     const newItems = currentActiveSaleItems.filter(item => item.id !== itemId);
     updateActiveSaleItems(newItems);
     if (itemToRemove) {
-        toast({ title: "Item Removed", description: `${itemToRemove.name} removed from ${getActiveSaleName()}.` });
+        // toast({ title: "Item Removed", description: `${itemToRemove.name} removed from ${getActiveSaleName()}.` });
     }
-  }, [activeSaleId, pendingSales, toast, getActiveSaleName, updateActiveSaleItems]);
+  }, [activeSaleId, pendingSales, /*toast,*/ getActiveSaleName, updateActiveSaleItems]);
 
   const updateCartItemQuantity = useCallback((itemId: string, quantity: number) => {
     if (!activeSaleId) return;
@@ -513,5 +513,7 @@ export const usePos = (): PosContextType => {
   }
   return context;
 };
+
+    
 
     
