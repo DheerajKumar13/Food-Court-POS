@@ -380,7 +380,6 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         newItems = [...currentActiveSaleItems, { ...item, quantity }];
     }
     updateActiveSaleItems(newItems);
-    toast({ title: "Added to Cart", description: `${quantity} x ${item.name} added to Order ${getActiveSaleName()}.` });
   }, [activeSaleId, pendingSales, toast, getActiveSaleName, updateActiveSaleItems]);
 
   const removeFromCart = useCallback((itemId: string) => {
