@@ -126,8 +126,8 @@ export function BillPreview() {
             position: absolute;
             left: 0mm;
             top: 0mm;
-            width: 70mm; /* A bit less than 80mm for margins */
-            padding: 5mm; /* Padding inside the receipt */
+            width: 76mm; /* Adjusted for a better fit on 80mm paper */
+            padding: 2mm; /* Reduced padding for more content width */
             font-size: 9pt; /* A good base font size for receipts */
             font-family: 'Courier New', monospace; /* Monospaced font for alignment */
             color: #000;
