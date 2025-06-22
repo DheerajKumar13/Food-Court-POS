@@ -217,7 +217,6 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
   const formatCurrency = (amount: number): string => {
     const safeAmount = (typeof amount === 'number' && !isNaN(amount)) ? amount : 0;
-    // Manually prepend the Rupee symbol for guaranteed display.
     const formattedAmount = new Intl.NumberFormat('en-IN', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
@@ -390,13 +389,9 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const removeFromCart = useCallback((itemId: string) => {
     if (!activeSaleId) return;
     const currentActiveSaleItems = pendingSales.find(s => s.id === activeSaleId)?.items || [];
-    const itemToRemove = currentActiveSaleItems.find(cartItem => cartItem.id === itemId);
     const newItems = currentActiveSaleItems.filter(item => item.id !== itemId);
     updateActiveSaleItems(newItems);
-    if (itemToRemove) {
-        // toast({ title: "Item Removed", description: `${itemToRemove.name} removed from ${getActiveSaleName()}.` });
-    }
-  }, [activeSaleId, pendingSales, /*toast,*/ getActiveSaleName, updateActiveSaleItems]);
+  }, [activeSaleId, pendingSales, updateActiveSaleItems]);
 
   const updateCartItemQuantity = useCallback((itemId: string, quantity: number) => {
     if (!activeSaleId) return;
