@@ -82,21 +82,27 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     if (storedIsTokenSystemEnabled !== null) setIsTokenSystemEnabledState(JSON.parse(storedIsTokenSystemEnabled));
   }, []);
 
-  // Background trigger for daily report
+  // Background trigger for daily report following IST
   useEffect(() => {
     const interval = setInterval(async () => {
       if (!isDailyReportEnabled || !reportEmails || !dailyReportTime) return;
 
       const now = new Date();
-      const currentFormattedTime = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
-      const todayKey = now.toDateString();
+      // Enforce IST for trigger check
+      const currentFormattedTime = now.toLocaleTimeString('en-GB', { 
+        timeZone: 'Asia/Kolkata', 
+        hour12: false, 
+        hour: '2-digit', 
+        minute: '2-digit' 
+      });
+      const todayKey = now.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' });
 
       if (currentFormattedTime === dailyReportTime && lastReportTriggeredRef.current !== todayKey) {
         lastReportTriggeredRef.current = todayKey;
         
         const todaySales = salesHistory.filter(sale => {
           const saleDate = new Date(sale.date);
-          return saleDate.toDateString() === todayKey;
+          return saleDate.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' }) === todayKey;
         });
 
         const totalDailyRevenue = todaySales.reduce((sum, s) => sum + s.totalAmount, 0);
@@ -210,7 +216,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
   const formatCurrency = (amount: number): string => {
     const safeAmount = (typeof amount === 'number' && !isNaN(amount)) ? amount : 0;
-    const formattedAmount = safeAmount.toLocaleString('en-US', {
+    const formattedAmount = safeAmount.toLocaleString('en-IN', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });

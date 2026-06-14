@@ -15,6 +15,7 @@ const DEFAULT_UPI_ID_PLACEHOLDER = 'your-upi-id@example';
 export function BillPreview() {
   const { cart, formatCurrency, getActiveSaleName, companyName, companyAddress, isTaxEnabled, taxRate, upiId } = usePos();
   const [qrCodeUrl, setQrCodeUrl] = useState<string | null>(null);
+  const [currentISTDate, setCurrentISTDate] = useState<string>('');
   
   const itemsToDisplay = cart; 
   const activeSaleDisplayName = getActiveSaleName(); 
@@ -29,6 +30,9 @@ export function BillPreview() {
   const totalAmount = subtotal + taxAmount;
 
   useEffect(() => {
+    // Set formatted IST date on client mount
+    setCurrentISTDate(new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }));
+
     if (totalAmount > 0 && upiId && upiId !== DEFAULT_UPI_ID_PLACEHOLDER) {
       const upiUrl = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(companyName)}&am=${totalAmount.toFixed(2)}&cu=INR&tn=Order%20${encodeURIComponent(currentSaleDisplayId)}`;
 
@@ -66,7 +70,7 @@ export function BillPreview() {
         </div>
         <p className="text-sm text-muted-foreground whitespace-pre-line">{companyAddress}</p>
         <p className="text-sm text-muted-foreground mt-2">Order: {activeSaleDisplayName}</p>
-        <p className="text-xs text-muted-foreground mt-1">Date: {new Date().toLocaleString()}</p>
+        <p className="text-xs text-muted-foreground mt-1">Date: {currentISTDate} (IST)</p>
         <p className="text-xs text-muted-foreground">Order ID (Ref): {currentSaleDisplayId}</p>
       </CardHeader>
       <CardContent className="p-6">

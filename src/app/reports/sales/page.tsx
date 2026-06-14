@@ -29,20 +29,18 @@ export default function SalesReportPage() {
 
   const filteredSales = useMemo(() => {
     return salesHistory.filter(sale => {
+      // Logic for filtering sales based on IST
       const saleDate = new Date(sale.date);
+      
       if (startDate) {
         const startOfDayStartDate = new Date(startDate);
         startOfDayStartDate.setHours(0, 0, 0, 0);
-        if (saleDate < startOfDayStartDate) {
-          return false;
-        }
+        if (saleDate < startOfDayStartDate) return false;
       }
       if (endDate) {
         const endOfDayEndDate = new Date(endDate);
         endOfDayEndDate.setHours(23, 59, 59, 999);
-        if (saleDate > endOfDayEndDate) {
-          return false;
-        }
+        if (saleDate > endOfDayEndDate) return false;
       }
       return true;
     });
@@ -84,27 +82,28 @@ export default function SalesReportPage() {
       return;
     }
 
-    const csvRows: string[] = ['"Sales Report"'];
+    const csvRows: string[] = ['"Sales Report (IST)"'];
 
     if (startDate || endDate) {
       let period = "Report Period: ";
-      if (startDate) period += `From ${format(startDate, 'yyyy-MM-dd')}`;
+      if (startDate) period += `From ${startDate.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}`;
       if (startDate && endDate) period += " ";
-      if (endDate) period += `To ${format(endDate, 'yyyy-MM-dd')}`;
+      if (endDate) period += `To ${endDate.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}`;
       csvRows.push(`"${period}"`);
     }
-    csvRows.push(''); // Empty line
+    csvRows.push('');
 
     // Sales History
     csvRows.push('"Sales History"');
-    const salesHeaders = ["Sale ID", "Date", "Time", "Total Items Sold", "Total Amount (INR)"];
+    const salesHeaders = ["Sale ID", "Date (IST)", "Time (IST)", "Total Items Sold", "Total Amount (INR)"];
     csvRows.push(salesHeaders.join(','));
 
     if (filteredSales.length > 0) {
       filteredSales.forEach(sale => {
         const saleDate = new Date(sale.date);
-        const formattedDate = format(saleDate, 'yyyy-MM-dd');
-        const formattedTime = format(saleDate, 'HH:mm:ss');
+        // Manual formatting for CSV to ensure IST
+        const formattedDate = saleDate.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).split('/').reverse().join('-');
+        const formattedTime = saleDate.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour12: false });
         const totalItemsQuantity = sale.items.reduce((sum, item) => sum + item.quantity, 0);
         csvRows.push([
           `"${sale.id.replace(/"/g, '""')}"`, 
@@ -117,8 +116,8 @@ export default function SalesReportPage() {
     } else {
       csvRows.push('"No sales data for this period."');
     }
-    csvRows.push(''); // Empty line
-    csvRows.push(''); // Empty line
+    csvRows.push('');
+    csvRows.push('');
 
     // Category Performance
     csvRows.push('"Category Performance"');
@@ -144,15 +143,8 @@ export default function SalesReportPage() {
     if (link.download !== undefined) {
       const url = URL.createObjectURL(blob);
       link.setAttribute("href", url);
-      const baseFilename = 'sales_report';
-      const dateSuffix = startDate && endDate
-        ? `_${format(startDate, 'yyyyMMdd')}_to_${format(endDate, 'yyyyMMdd')}`
-        : startDate
-        ? `_from_${format(startDate, 'yyyyMMdd')}`
-        : endDate
-        ? `_up_to_${format(endDate, 'yyyyMMdd')}`
-        : '_all_time';
-      link.setAttribute("download", `${baseFilename}${dateSuffix}.csv`);
+      const baseFilename = 'sales_report_ist';
+      link.setAttribute("download", `${baseFilename}_${new Date().getTime()}.csv`);
       link.style.visibility = 'hidden';
       document.body.appendChild(link);
       link.click();
@@ -180,10 +172,10 @@ export default function SalesReportPage() {
               <div>
                 <CardTitle className="text-2xl font-headline text-primary flex items-center">
                   <BarChart3 className="mr-2 h-6 w-6" />
-                  Sales Report
+                  Sales Report (IST)
                 </CardTitle>
                 <CardDescription>
-                  Overview of completed sales transactions. {hasActiveFilters ? "Filters are active." : ""}
+                  Overview of completed sales transactions in IST. {hasActiveFilters ? "Filters active." : ""}
                 </CardDescription>
               </div>
               <Button onClick={handleExportToCSV} variant="outline" size="sm" disabled={noDataToExport}>
@@ -256,7 +248,6 @@ export default function SalesReportPage() {
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
-                  {/* ShoppingBag icon removed */}
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-bold">{formatCurrency(totalRevenue)}</div>
@@ -265,7 +256,6 @@ export default function SalesReportPage() {
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Total Sales</CardTitle>
-                  {/* ShoppingBag icon removed */}
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-bold">{totalSalesCount}</div>
@@ -274,7 +264,6 @@ export default function SalesReportPage() {
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Avg. Sale Value</CardTitle>
-                   {/* ShoppingBag icon removed */}
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-bold">{formatCurrency(averageSaleValue)}</div>
@@ -289,7 +278,7 @@ export default function SalesReportPage() {
                     <BarChartHorizontal className="mr-2 h-5 w-5" />
                     Category Performance
                   </CardTitle>
-                  <CardDescription>Sales revenue and items sold, ranked by category. Reflects current date filters.</CardDescription>
+                  <CardDescription>Sales revenue and items sold in IST, ranked by category.</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <ScrollArea className="h-[300px] border rounded-md">
@@ -319,7 +308,7 @@ export default function SalesReportPage() {
               </Card>
             )}
 
-            <h3 className="text-xl font-semibold mb-4 pt-4 border-t">Sales History</h3>
+            <h3 className="text-xl font-semibold mb-4 pt-4 border-t">Sales History (IST)</h3>
             {salesHistory.length === 0 ? (
               <div className="text-center py-10 text-muted-foreground">
                 <FileText className="mx-auto h-12 w-12 mb-4" />
@@ -332,19 +321,13 @@ export default function SalesReportPage() {
                 <p className="text-lg font-semibold">No sales match your filters.</p>
                 <p>Try adjusting or clearing the date range.</p>
               </div>
-            ) : filteredSales.length === 0 && !hasActiveFilters && salesHistory.length > 0 ? (
-              <div className="text-center py-10 text-muted-foreground">
-                <FileText className="mx-auto h-12 w-12 mb-4" />
-                <p className="text-lg font-semibold">No sales in the default view.</p>
-                <p>This usually means all sales are outside the default un-filtered view, or data is structured in a way that initial display is empty. Check filters or data.</p>
-              </div>
             ) : (
               <ScrollArea className="h-[400px] border rounded-md">
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead className="w-[150px]">Sale ID</TableHead>
-                      <TableHead>Date</TableHead>
+                      <TableHead>Date & Time (IST)</TableHead>
                       <TableHead className="text-center">Items</TableHead>
                       <TableHead className="text-right">Total Amount</TableHead>
                     </TableRow>
@@ -365,7 +348,7 @@ export default function SalesReportPage() {
             )}
           </CardContent>
            <CardFooter className="text-sm text-muted-foreground pt-4 border-t">
-            Report generated on: {generationTime ? <ClientFormattedDate isoDateString={generationTime} /> : 'Loading...'}
+            Report generated on (IST): {generationTime ? <ClientFormattedDate isoDateString={generationTime} /> : 'Loading...'}
           </CardFooter>
         </Card>
       </main>
