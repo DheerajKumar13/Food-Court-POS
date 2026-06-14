@@ -31,8 +31,7 @@ const DEFAULT_REPORT_TIME = '20:00';
 const DEFAULT_CSV_MAPPING: CsvMapping = [
   { id: '1', field: 'name', header: 'name' },
   { id: '2', field: 'category', header: 'category_id' },
-  { id: '3', field: 'price', header: 'price' },
-  { id: '4', field: 'itemCode', header: 'item_code' }
+  { id: '3', field: 'price', header: 'price' }
 ];
 
 export const PosProvider = ({ children }: { children: ReactNode }) => {
@@ -208,7 +207,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
   const formatCurrency = useCallback((amount: number): string => {
     const safeAmount = (typeof amount === 'number' && !isNaN(amount)) ? amount : 0;
-    // Manual prepend of the Rupee symbol \u20B9 to ensure visibility
+    // Force the Indian Rupee symbol \u20B9 (₹)
     return `\u20B9${safeAmount.toLocaleString('en-IN', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,

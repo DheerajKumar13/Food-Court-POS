@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
-import { Save, Settings, Building, Palette, ReceiptText, SlidersHorizontal, Mail, Clock, FileSpreadsheet, Plus, Trash2 } from 'lucide-react';
+import { Save, Settings, Building, Palette, ReceiptText, SlidersHorizontal, FileSpreadsheet, Plus, Trash2, Mail, Clock } from 'lucide-react';
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -23,8 +23,6 @@ const INTERNAL_FIELDS = [
   { value: 'name', label: 'Item Name' },
   { value: 'category', label: 'Category' },
   { value: 'price', label: 'Price' },
-  { value: 'itemCode', label: 'Item Code/SKU' },
-  { value: 'description', label: 'Description' },
 ];
 
 export default function SettingsPage() {
@@ -52,7 +50,10 @@ export default function SettingsPage() {
   const [currentTaxRatePercentage, setCurrentTaxRatePercentage] = useState<string>("");
   const [currentUpiId, setCurrentUpiId] = useState(upiId);
   const [currentCsvMapping, setCurrentCsvMapping] = useState<CsvMapping>(csvMapping);
+  
+  // New Mapping Input States
   const [newHeaderName, setNewHeaderName] = useState("");
+  const [newTargetField, setNewTargetField] = useState<string>("name");
 
   useEffect(() => {
     setCurrentCompanyName(companyName);
@@ -100,12 +101,12 @@ export default function SettingsPage() {
 
   const addMappingRow = () => {
     if (!newHeaderName.trim()) {
-      toast({ title: "Error", description: "Please enter a CSV header name first.", variant: "destructive" });
+      toast({ title: "Error", description: "Please enter a CSV header name.", variant: "destructive" });
       return;
     }
     const newRow: MappingEntry = {
       id: uuidv4(),
-      field: 'name',
+      field: newTargetField as any,
       header: newHeaderName.trim(),
     };
     setCurrentCsvMapping(prev => [...prev, newRow]);
@@ -114,10 +115,6 @@ export default function SettingsPage() {
 
   const removeMappingRow = (id: string) => {
     setCurrentCsvMapping(prev => prev.filter(row => row.id !== id));
-  };
-
-  const updateMappingRow = (id: string, updates: Partial<MappingEntry>) => {
-    setCurrentCsvMapping(prev => prev.map(row => row.id === id ? { ...row, ...updates } : row));
   };
 
   const settingSections: { id: SettingSection; label: string; icon: React.ElementType }[] = [
@@ -252,41 +249,45 @@ export default function SettingsPage() {
               <Card className="w-full shadow-xl">
                 <CardHeader>
                   <CardTitle className="flex items-center"><FileSpreadsheet className="mr-2 h-6 w-6" /> CSV Mapping</CardTitle>
-                  <CardDescription>Enter a CSV header name and click (+) to add a mapping row.</CardDescription>
+                  <CardDescription>Map your CSV columns to POS fields. Type the column name and select the field to add.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                  <div className="space-y-2">
-                    <Label>New CSV Header Name</Label>
-                    <div className="flex gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 p-3 border rounded-lg bg-muted/10">
+                    <div className="sm:col-span-5">
+                      <Label className="text-xs mb-1 block">CSV Column Name</Label>
                       <Input 
-                        placeholder="e.g., product_name, item_sku, etc." 
+                        placeholder="e.g. item_name" 
                         value={newHeaderName} 
                         onChange={(e) => setNewHeaderName(e.target.value)} 
                         onKeyDown={(e) => e.key === 'Enter' && addMappingRow()}
                       />
                     </div>
+                    <div className="sm:col-span-5">
+                      <Label className="text-xs mb-1 block">POS Field</Label>
+                      <Select value={newTargetField} onValueChange={setNewTargetField}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {INTERNAL_FIELDS.map(f => (
+                            <SelectItem key={f.value} value={f.value}>{f.label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="sm:col-span-2 flex items-end">
+                      <Button onClick={addMappingRow} className="w-full h-10" variant="secondary">
+                        <Plus className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
 
-                  <div className="space-y-3">
+                  <div className="space-y-2">
                     {currentCsvMapping.map((row) => (
-                      <div key={row.id} className="flex flex-col sm:flex-row items-start sm:items-center gap-2 bg-muted/20 p-3 rounded-lg animate-in fade-in slide-in-from-top-2">
-                        <div className="w-full sm:w-1/3">
-                          <span className="text-sm font-semibold text-primary">{row.header}</span>
-                        </div>
-                        <div className="w-full sm:flex-grow">
-                          <Select 
-                            value={row.field} 
-                            onValueChange={(v) => updateMappingRow(row.id, { field: v as any })}
-                          >
-                            <SelectTrigger>
-                              <SelectValue placeholder="Map to Internal Field" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {INTERNAL_FIELDS.map(f => (
-                                <SelectItem key={f.value} value={f.value}>{f.label}</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                      <div key={row.id} className="flex items-center justify-between p-3 bg-muted/20 rounded-lg animate-in fade-in slide-in-from-top-1">
+                        <div className="flex flex-col">
+                          <span className="text-sm font-bold text-primary">{row.header}</span>
+                          <span className="text-xs text-muted-foreground">Maps to {INTERNAL_FIELDS.find(f => f.value === row.field)?.label}</span>
                         </div>
                         <Button 
                           variant="ghost" 
@@ -299,20 +300,9 @@ export default function SettingsPage() {
                       </div>
                     ))}
                   </div>
-                  
-                  <div className="flex justify-center mt-4">
-                    <Button 
-                      variant="outline" 
-                      onClick={addMappingRow} 
-                      className="w-full sm:w-auto border-dashed hover:border-primary hover:text-primary transition-all"
-                    >
-                      <Plus className="mr-2 h-4 w-4" />
-                      Add Mapping Row
-                    </Button>
-                  </div>
                 </CardContent>
                 <CardFooter className="flex justify-between border-t pt-6">
-                  <p className="text-xs text-muted-foreground italic">Add rows first, then save to apply mapping to your inventory imports.</p>
+                  <p className="text-xs text-muted-foreground italic">Added mappings appear above the (+) button.</p>
                   <Button onClick={handleSaveCsvMapping}>
                     <Save className="mr-2 h-4 w-4" /> Save All Mappings
                   </Button>
