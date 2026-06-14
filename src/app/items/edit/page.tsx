@@ -10,7 +10,6 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { usePos } from '@/context/PosContext';
 import { Edit3, HardHat, PackageSearch, PlusCircle, List, Search as SearchIcon, UploadCloud, FileSpreadsheet, AlertTriangle, CheckCircle, XCircle, Trash2, CheckSquare, XSquare } from 'lucide-react';
 import Link from 'next/link';
-// Image component is no longer needed here for the list
 import { Separator } from '@/components/ui/separator';
 import Papa from 'papaparse';
 import { useToast } from "@/hooks/use-toast";
@@ -21,7 +20,6 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-
 
 interface PreviewItem {
   id: string; 
@@ -35,7 +33,6 @@ interface PreviewItem {
   validationMessages: string[];
   originalRowData: any;
 }
-
 
 export default function EditItemListPage() {
   const { items, formatCurrency, categories, addItemToContext, deleteItemFromContext } = usePos();
@@ -51,7 +48,6 @@ export default function EditItemListPage() {
   const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(new Set());
   const [isBulkDeleteConfirmOpen, setIsBulkDeleteConfirmOpen] = useState(false);
 
-
   const filteredItems = useMemo(() => items.filter(item =>
     item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     (item.itemCode && item.itemCode.toLowerCase().includes(searchTerm.toLowerCase()))
@@ -59,7 +55,7 @@ export default function EditItemListPage() {
 
   const handleToggleSelectMode = () => {
     setIsSelectModeActive(!isSelectModeActive);
-    if (isSelectModeActive) { // if turning OFF select mode
+    if (isSelectModeActive) { 
       setSelectedItemIds(new Set());
     }
   };
@@ -90,7 +86,6 @@ export default function EditItemListPage() {
     return filteredItems.every(item => selectedItemIds.has(item.id));
   }, [filteredItems, selectedItemIds]);
 
-
   const handleBulkDelete = () => {
     selectedItemIds.forEach(id => deleteItemFromContext(id));
     toast({
@@ -101,7 +96,6 @@ export default function EditItemListPage() {
     setIsSelectModeActive(false);
     setIsBulkDeleteConfirmOpen(false);
   };
-
 
   const handleDownloadSampleTemplate = () => {
     const csvHeader = "name,category_id,price,item_code\n";
@@ -252,12 +246,6 @@ export default function EditItemListPage() {
         description: `${skippedCount} item(s) from the preview were skipped due to issues.`,
       });
     }
-     if (importedCount === 0 && itemsToPreview.length > 0) {
-       toast({
-        title: "Import Notice",
-        description: "No items were imported. All previewed items had issues or were invalid.",
-      });
-    }
 
     setIsPreviewDialogOpen(false);
     setItemsToPreview([]);
@@ -268,10 +256,6 @@ export default function EditItemListPage() {
     setIsPreviewDialogOpen(false);
     setItemsToPreview([]);
     resetFileInput();
-    toast({
-      title: "Import Cancelled",
-      description: "The item import process was cancelled.",
-    });
   };
 
   const handleDeleteItemConfirm = () => {
@@ -287,7 +271,6 @@ export default function EditItemListPage() {
 
   const validItemsForImportCount = itemsToPreview.filter(item => item.isValid).length;
   const itemsWithIssuesCount = itemsToPreview.length - validItemsForImportCount;
-
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -416,7 +399,6 @@ export default function EditItemListPage() {
                           />
                         )}
                         <div className="flex items-center space-x-4 flex-grow min-w-0">
-                          {/* Image section removed */}
                           <div className="flex-grow min-w-0">
                             <h4 className="font-semibold text-lg truncate" title={item.name}>{item.name}</h4>
                             <p className="text-sm text-muted-foreground font-code truncate">{item.itemCode || 'N/A'}</p>
@@ -546,28 +528,6 @@ export default function EditItemListPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {itemToDelete && (
-        <AlertDialog open={!!itemToDelete} onOpenChange={(isOpen) => { if (!isOpen) setItemToDelete(null); }}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
-              <AlertDialogDescription>
-                Are you sure you want to delete the item "<strong>{itemToDelete.name}</strong>"? This action cannot be undone.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel onClick={() => setItemToDelete(null)}>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={handleDeleteItemConfirm} className="bg-destructive hover:bg-destructive/90">
-                Delete
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      )}
     </div>
   );
 }
-    
-
-    
