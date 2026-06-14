@@ -13,7 +13,8 @@ import { usePos } from '@/context/PosContext';
 import { 
   PlusCircle, Search, Trash2, List, UploadCloud, 
   FileSpreadsheet, CheckCircle, PackageSearch, XSquare, 
-  CheckSquare, Tags, Boxes, Edit3, AlertCircle, Info, ImageIcon
+  CheckSquare, Tags, Boxes, Edit3, AlertCircle, Info, ImageIcon,
+  Tag
 } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import Papa from 'papaparse';
@@ -42,7 +43,7 @@ interface PreviewItem {
 }
 
 export default function InventoryPage() {
-  const { items, categories, formatCurrency, deleteItemFromContext, addItemToContext, addCategoryToContext, csvMapping } = usePos();
+  const { items, categories, formatCurrency, deleteItemFromContext, addItemToContext, addCategoryToContext, deleteCategory, csvMapping } = usePos();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -247,71 +248,121 @@ export default function InventoryPage() {
           </div>
         </div>
 
-        <Card className="shadow-xl">
-          <CardHeader>
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-              <div className="relative w-full sm:w-96">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Search name or code..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-9" />
-              </div>
-              <div className="flex gap-2 w-full sm:w-auto">
-                {isSelectModeActive && selectedItemIds.size > 0 && (
-                  <Button variant="destructive" size="sm" onClick={handleBulkDelete}>
-                    <Trash2 className="mr-2 h-4 w-4" /> Delete ({selectedItemIds.size})
-                  </Button>
-                )}
-                <Button variant="ghost" size="sm" onClick={() => { setIsSelectModeActive(!isSelectModeActive); setSelectedItemIds(new Set()); }}>
-                  {isSelectModeActive ? <XSquare className="mr-2 h-4 w-4" /> : <CheckSquare className="mr-2 h-4 w-4" />}
-                  {isSelectModeActive ? "Cancel" : "Select"}
-                </Button>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <ScrollArea className="h-[60vh]">
-              {filteredItems.length === 0 ? (
-                <div className="text-center py-20 text-muted-foreground">
-                  <PackageSearch className="mx-auto h-16 w-16 mb-4 opacity-20" />
-                  <p>No items found.</p>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {filteredItems.map(item => (
-                    <div key={item.id} className="flex items-center justify-between p-4 bg-muted/20 rounded-lg hover:bg-muted/30 transition-colors">
-                      <div className="flex items-center space-x-4 flex-grow min-w-0">
-                        {isSelectModeActive && (
-                          <Checkbox checked={selectedItemIds.has(item.id)} onCheckedChange={(c) => handleItemSelectionChange(item.id, !!c)} />
-                        )}
-                        <div className="h-10 w-10 rounded bg-muted flex-shrink-0 relative overflow-hidden border">
-                          {item.imageUrl ? (
-                            <Image src={item.imageUrl} alt={item.name} fill className="object-cover" />
-                          ) : (
-                            <div className="h-full w-full flex items-center justify-center text-muted-foreground/40">
-                              <ImageIcon className="h-4 w-4" />
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex-grow min-w-0">
-                          <p className="font-semibold truncate">{item.name}</p>
-                          <p className="text-xs text-muted-foreground font-code">{item.itemCode || 'No Code'}</p>
-                          <p className="text-sm font-bold text-primary">{formatCurrency(item.price)}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center space-x-1">
-                        <Button variant="ghost" size="icon" asChild>
-                          <Link href={`/items/edit/${item.id}`}><Edit3 className="h-4 w-4" /></Link>
-                        </Button>
-                        <Button variant="ghost" size="icon" onClick={() => deleteItemFromContext(item.id)}>
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      </div>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+          {/* Categories Sidebar */}
+          <div className="md:col-span-1">
+            <Card className="shadow-lg h-full border-primary/20 bg-card">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg font-headline flex items-center text-primary">
+                  <Tag className="mr-2 h-5 w-5" />
+                  Categories
+                </CardTitle>
+                <CardDescription>Managed list of product categories.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ScrollArea className="h-[50vh]">
+                  {categories.length === 0 ? (
+                    <div className="text-center py-10 text-muted-foreground">
+                      <p>No categories.</p>
                     </div>
-                  ))}
+                  ) : (
+                    <div className="space-y-1">
+                      {categories.map((cat) => (
+                        <div 
+                          key={cat.id} 
+                          className="flex items-center justify-between p-2 rounded-md hover:bg-muted/50 transition-colors group"
+                        >
+                          <span className="text-sm font-medium">{cat.name}</span>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-8 w-8 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                            onClick={() => deleteCategory(cat.id)}
+                            title={`Delete category: ${cat.name}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </ScrollArea>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Items Main List */}
+          <div className="md:col-span-3">
+            <Card className="shadow-xl">
+              <CardHeader>
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                  <div className="relative w-full sm:w-96">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input placeholder="Search name or code..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-9" />
+                  </div>
+                  <div className="flex gap-2 w-full sm:w-auto">
+                    {isSelectModeActive && selectedItemIds.size > 0 && (
+                      <Button variant="destructive" size="sm" onClick={handleBulkDelete}>
+                        <Trash2 className="mr-2 h-4 w-4" /> Delete ({selectedItemIds.size})
+                      </Button>
+                    )}
+                    <Button variant="ghost" size="sm" onClick={() => { setIsSelectModeActive(!isSelectModeActive); setSelectedItemIds(new Set()); }}>
+                      {isSelectModeActive ? <XSquare className="mr-2 h-4 w-4" /> : <CheckSquare className="mr-2 h-4 w-4" />}
+                      {isSelectModeActive ? "Cancel" : "Select"}
+                    </Button>
+                  </div>
                 </div>
-              )}
-            </ScrollArea>
-          </CardContent>
-        </Card>
+              </CardHeader>
+              <CardContent>
+                <ScrollArea className="h-[60vh]">
+                  {filteredItems.length === 0 ? (
+                    <div className="text-center py-20 text-muted-foreground">
+                      <PackageSearch className="mx-auto h-16 w-16 mb-4 opacity-20" />
+                      <p>No items found.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {filteredItems.map(item => (
+                        <div key={item.id} className="flex items-center justify-between p-4 bg-muted/20 rounded-lg hover:bg-muted/30 transition-colors">
+                          <div className="flex items-center space-x-4 flex-grow min-w-0">
+                            {isSelectModeActive && (
+                              <Checkbox checked={selectedItemIds.has(item.id)} onCheckedChange={(c) => handleItemSelectionChange(item.id, !!c)} />
+                            )}
+                            <div className="h-10 w-10 rounded bg-muted flex-shrink-0 relative overflow-hidden border">
+                              {item.imageUrl ? (
+                                <Image src={item.imageUrl} alt={item.name} fill className="object-cover" />
+                              ) : (
+                                <div className="h-full w-full flex items-center justify-center text-muted-foreground/40">
+                                  <ImageIcon className="h-4 w-4" />
+                                </div>
+                              )}
+                            </div>
+                            <div className="flex-grow min-w-0">
+                              <p className="font-semibold truncate">{item.name}</p>
+                              <div className="flex items-center gap-2">
+                                <Badge variant="secondary" className="text-[10px] py-0 h-4">{categories.find(c => c.id === item.category)?.name || 'Uncategorized'}</Badge>
+                                <p className="text-xs text-muted-foreground font-code">{item.itemCode || 'No Code'}</p>
+                              </div>
+                              <p className="text-sm font-bold text-primary">{formatCurrency(item.price)}</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center space-x-1">
+                            <Button variant="ghost" size="icon" asChild>
+                              <Link href={`/items/edit/${item.id}`}><Edit3 className="h-4 w-4" /></Link>
+                            </Button>
+                            <Button variant="ghost" size="icon" onClick={() => deleteItemFromContext(item.id)}>
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </ScrollArea>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
 
         <Dialog open={isPreviewDialogOpen} onOpenChange={setIsPreviewDialogOpen}>
           <DialogContent className="max-w-5xl">
