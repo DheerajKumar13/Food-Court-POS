@@ -73,6 +73,12 @@ export interface PosContextType {
   setCompanyName: (name: string) => void;
   companyAddress: string;
   setCompanyAddress: (address: string) => void;
+  reportEmails: string;
+  setReportEmails: (emails: string) => void;
+  isDailyReportEnabled: boolean;
+  setIsDailyReportEnabled: (enabled: boolean) => void;
+  dailyReportTime: string;
+  setDailyReportTime: (time: string) => void;
 
   // Theme Setting
   theme: ThemeSetting;

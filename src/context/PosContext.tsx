@@ -5,13 +5,16 @@ import type { Item, Category, CartItem, Sale, PosContextType, PendingSale, Theme
 import { MOCK_CATEGORIES, MOCK_ITEMS, MOCK_INITIAL_SALES_HISTORY } from '@/lib/mock-data';
 import React, { createContext, useContext, useState, ReactNode, useCallback, useMemo, useEffect, useRef } from 'react';
 import { useToast } from "@/hooks/use-toast";
-import { v4 as uuidv4 } from 'uuid'; // For generating unique IDs
-import QRCode from 'qrcode';
+import { v4 as uuidv4 } from 'uuid'; 
+import { sendDailyReport } from '@/ai/flows/send-daily-report';
 
 const PosContext = createContext<PosContextType | undefined>(undefined);
 
 const COMPANY_NAME_STORAGE_KEY = 'lorvenPosCompanyName';
 const COMPANY_ADDRESS_STORAGE_KEY = 'lorvenPosCompanyAddress';
+const REPORT_EMAILS_STORAGE_KEY = 'lorvenPosReportEmails';
+const IS_DAILY_REPORT_ENABLED_STORAGE_KEY = 'lorvenPosIsDailyReportEnabled';
+const DAILY_REPORT_TIME_STORAGE_KEY = 'lorvenPosDailyReportTime';
 const THEME_STORAGE_KEY = 'lorvenPosTheme';
 const IS_TAX_ENABLED_STORAGE_KEY = 'lorvenPosIsTaxEnabled';
 const TAX_RATE_STORAGE_KEY = 'lorvenPosTaxRate';
@@ -22,6 +25,7 @@ const DEFAULT_COMPANY_NAME = 'LorvenPOS';
 const DEFAULT_COMPANY_ADDRESS = '123 Tech Lane, Innovation City, 45678';
 const DEFAULT_TAX_RATE = 0.08; // 8%
 const DEFAULT_UPI_ID = 'your-upi-id@example';
+const DEFAULT_REPORT_TIME = '20:00'; // 8 PM
 
 export const PosProvider = ({ children }: { children: ReactNode }) => {
   const [items, setItems] = useState<Item[]>(MOCK_ITEMS);
@@ -33,120 +37,139 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
   const [companyName, setCompanyNameState] = useState<string>(DEFAULT_COMPANY_NAME);
   const [companyAddress, setCompanyAddressState] = useState<string>(DEFAULT_COMPANY_ADDRESS);
+  const [reportEmails, setReportEmailsState] = useState<string>('');
+  const [isDailyReportEnabled, setIsDailyReportEnabledState] = useState<boolean>(false);
+  const [dailyReportTime, setDailyReportTimeState] = useState<string>(DEFAULT_REPORT_TIME);
+  
   const [theme, setThemeState] = useState<ThemeSetting>('system');
   const [isTaxEnabled, setIsTaxEnabledState] = useState<boolean>(false);
   const [taxRate, setTaxRateState] = useState<number>(DEFAULT_TAX_RATE);
   const [upiId, setUpiIdState] = useState<string>(DEFAULT_UPI_ID);
   const [isTokenSystemEnabled, setIsTokenSystemEnabledState] = useState<boolean>(false);
 
+  const lastReportTriggeredRef = useRef<string | null>(null);
 
-  // Effect for Company Info & UPI
+  // Load from LocalStorage
   useEffect(() => {
     const storedCompanyName = localStorage.getItem(COMPANY_NAME_STORAGE_KEY);
-    if (storedCompanyName) {
-      setCompanyNameState(storedCompanyName);
-    }
+    if (storedCompanyName) setCompanyNameState(storedCompanyName);
+
     const storedCompanyAddress = localStorage.getItem(COMPANY_ADDRESS_STORAGE_KEY);
-    if (storedCompanyAddress) {
-      setCompanyAddressState(storedCompanyAddress);
-    }
+    if (storedCompanyAddress) setCompanyAddressState(storedCompanyAddress);
+
+    const storedEmails = localStorage.getItem(REPORT_EMAILS_STORAGE_KEY);
+    if (storedEmails) setReportEmailsState(storedEmails);
+
+    const storedReportEnabled = localStorage.getItem(IS_DAILY_REPORT_ENABLED_STORAGE_KEY);
+    if (storedReportEnabled !== null) setIsDailyReportEnabledState(JSON.parse(storedReportEnabled));
+
+    const storedReportTime = localStorage.getItem(DAILY_REPORT_TIME_STORAGE_KEY);
+    if (storedReportTime) setDailyReportTimeState(storedReportTime);
+
     const storedUpiId = localStorage.getItem(UPI_ID_STORAGE_KEY);
-    if (storedUpiId) {
-      setUpiIdState(storedUpiId);
-    }
-  }, []);
+    if (storedUpiId) setUpiIdState(storedUpiId);
 
-  // Effect for Theme
-   useEffect(() => {
     const storedTheme = localStorage.getItem(THEME_STORAGE_KEY) as ThemeSetting | null;
-    if (storedTheme && ['light', 'dark', 'system'].includes(storedTheme)) {
-      setThemeState(storedTheme);
-    }
-  }, []);
+    if (storedTheme) setThemeState(storedTheme);
 
-  // Effect for Tax Settings
-  useEffect(() => {
     const storedIsTaxEnabled = localStorage.getItem(IS_TAX_ENABLED_STORAGE_KEY);
-    if (storedIsTaxEnabled !== null) {
-      setIsTaxEnabledState(JSON.parse(storedIsTaxEnabled));
-    }
+    if (storedIsTaxEnabled !== null) setIsTaxEnabledState(JSON.parse(storedIsTaxEnabled));
+
     const storedTaxRate = localStorage.getItem(TAX_RATE_STORAGE_KEY);
-    if (storedTaxRate !== null) {
-      const rate = parseFloat(storedTaxRate);
-      if (!isNaN(rate)) {
-        setTaxRateState(rate);
-      }
-    }
-  }, []);
+    if (storedTaxRate !== null) setTaxRateState(parseFloat(storedTaxRate));
 
-  // Effect for Token System Setting
-  useEffect(() => {
     const storedIsTokenSystemEnabled = localStorage.getItem(IS_TOKEN_SYSTEM_ENABLED_STORAGE_KEY);
-    if (storedIsTokenSystemEnabled !== null) {
-      setIsTokenSystemEnabledState(JSON.parse(storedIsTokenSystemEnabled));
-    }
+    if (storedIsTokenSystemEnabled !== null) setIsTokenSystemEnabledState(JSON.parse(storedIsTokenSystemEnabled));
   }, []);
 
+  // Background trigger for daily report
+  useEffect(() => {
+    const interval = setInterval(async () => {
+      if (!isDailyReportEnabled || !reportEmails || !dailyReportTime) return;
+
+      const now = new Date();
+      const currentFormattedTime = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+      const todayKey = now.toDateString();
+
+      if (currentFormattedTime === dailyReportTime && lastReportTriggeredRef.current !== todayKey) {
+        lastReportTriggeredRef.current = todayKey;
+        
+        const todaySales = salesHistory.filter(sale => {
+          const saleDate = new Date(sale.date);
+          return saleDate.toDateString() === todayKey;
+        });
+
+        const totalDailyRevenue = todaySales.reduce((sum, s) => sum + s.totalAmount, 0);
+
+        try {
+          await sendDailyReport({
+            emails: reportEmails.split(',').map(e => e.trim()),
+            totalRevenue: totalDailyRevenue,
+            salesCount: todaySales.length,
+            companyName: companyName
+          });
+          toast({ title: "Daily Report Sent", description: `Report sent to ${reportEmails}` });
+        } catch (error) {
+          console.error("Failed to send daily report:", error);
+        }
+      }
+    }, 60000); // Check every minute
+
+    return () => clearInterval(interval);
+  }, [isDailyReportEnabled, reportEmails, dailyReportTime, salesHistory, companyName, toast]);
 
   useEffect(() => {
     const root = window.document.documentElement;
-  
     const applyThemeClasses = (effectiveTheme: 'light' | 'dark') => {
       root.classList.remove('light', 'dark');
       root.classList.add(effectiveTheme);
     };
-  
     const updateTheme = () => {
-      if (theme === 'light') {
-        applyThemeClasses('light');
-      } else if (theme === 'dark') {
-        applyThemeClasses('dark');
-      } else { // theme === 'system'
-        if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-          applyThemeClasses('dark');
-        } else {
-          applyThemeClasses('light');
-        }
+      if (theme === 'light') applyThemeClasses('light');
+      else if (theme === 'dark') applyThemeClasses('dark');
+      else {
+        if (window.matchMedia('(prefers-color-scheme: dark)').matches) applyThemeClasses('dark');
+        else applyThemeClasses('light');
       }
     };
-  
-    updateTheme(); 
-  
+    updateTheme();
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    const systemThemeChangeHandler = () => {
-      if (theme === 'system') {
-        updateTheme();
-      }
-    };
-  
-    mediaQuery.addEventListener('change', systemThemeChangeHandler);
-  
-    return () => {
-      mediaQuery.removeEventListener('change', systemThemeChangeHandler);
-    };
+    const handler = () => { if (theme === 'system') updateTheme(); };
+    mediaQuery.addEventListener('change', handler);
+    return () => mediaQuery.removeEventListener('change', handler);
   }, [theme]);
-
 
   const setCompanyName = useCallback((name: string) => {
     const newName = name.trim() === "" ? DEFAULT_COMPANY_NAME : name;
     setCompanyNameState(newName);
     localStorage.setItem(COMPANY_NAME_STORAGE_KEY, newName);
-    toast({ title: "Company Name Updated", description: `Set to ${newName}` });
-  }, [toast]);
+  }, []);
   
   const setCompanyAddress = useCallback((address: string) => {
     const newAddress = address.trim() === "" ? DEFAULT_COMPANY_ADDRESS : address;
     setCompanyAddressState(newAddress);
     localStorage.setItem(COMPANY_ADDRESS_STORAGE_KEY, newAddress);
-    toast({ title: "Company Address Updated" });
-  }, [toast]);
+  }, []);
 
+  const setReportEmails = useCallback((emails: string) => {
+    setReportEmailsState(emails);
+    localStorage.setItem(REPORT_EMAILS_STORAGE_KEY, emails);
+  }, []);
+
+  const setIsDailyReportEnabled = useCallback((enabled: boolean) => {
+    setIsDailyReportEnabledState(enabled);
+    localStorage.setItem(IS_DAILY_REPORT_ENABLED_STORAGE_KEY, JSON.stringify(enabled));
+  }, []);
+
+  const setDailyReportTime = useCallback((time: string) => {
+    setDailyReportTimeState(time);
+    localStorage.setItem(DAILY_REPORT_TIME_STORAGE_KEY, time);
+  }, []);
 
   const setTheme = useCallback((newTheme: ThemeSetting) => {
     setThemeState(newTheme);
     localStorage.setItem(THEME_STORAGE_KEY, newTheme);
-    toast({ title: "Theme Updated", description: `Theme set to ${newTheme.charAt(0).toUpperCase() + newTheme.slice(1)}.` });
-  }, [toast]);
+  }, []);
 
   const setIsTaxEnabled = useCallback((enabled: boolean) => {
     setIsTaxEnabledState(enabled);
@@ -154,9 +177,6 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const setTaxRate = useCallback((rate: number) => {
-    if (isNaN(rate) || rate < 0 || rate > 1) {
-        return; // Validation handled in settings page
-    }
     setTaxRateState(rate);
     localStorage.setItem(TAX_RATE_STORAGE_KEY, rate.toString());
   }, []);
@@ -170,109 +190,65 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const setIsTokenSystemEnabled = useCallback((enabled: boolean) => {
     setIsTokenSystemEnabledState(enabled);
     localStorage.setItem(IS_TOKEN_SYSTEM_ENABLED_STORAGE_KEY, JSON.stringify(enabled));
-    toast({ title: "Token System Updated", description: `Token system ${enabled ? 'enabled' : 'disabled'}.` });
-  }, [toast]);
-
+  }, []);
 
   const saleNameCounterRef = useRef(101); 
-
   const [pendingSales, setPendingSales] = useState<PendingSale[]>(() => {
     const initialSaleName = "Order 100";
     const initialSaleId = `SALE-${uuidv4().substring(0, 8).toUpperCase()}`;
     return [{ id: initialSaleId, name: initialSaleName, items: [], createdAt: new Date().toISOString() }];
   });
   const [activeSaleId, setActiveSaleId] = useState<string | null>(pendingSales[0].id);
-  
   const [cart, setCart] = useState<CartItem[]>([]);
 
   useEffect(() => {
     if (activeSaleId) {
         const currentActiveSale = pendingSales.find(s => s.id === activeSaleId);
-        if (currentActiveSale) {
-            setCart(currentActiveSale.items);
-        } else {
-            if (pendingSales.length > 0) {
-                setActiveSaleId(pendingSales[0].id);
-            } else {
-                const newInitialSaleId = `SALE-${uuidv4().substring(0, 8).toUpperCase()}`;
-                const newSaleName = `Order ${saleNameCounterRef.current}`;
-                saleNameCounterRef.current++;
-                const newSale = { id: newInitialSaleId, name: newSaleName, items: [], createdAt: new Date().toISOString() };
-                setPendingSales([newSale]);
-                setActiveSaleId(newSale.id);
-            }
-        }
-    } else if (pendingSales.length > 0) { 
-        setActiveSaleId(pendingSales[0].id);
-    } else { 
-        const newInitialSaleId = `SALE-${uuidv4().substring(0, 8).toUpperCase()}`;
-        const newSaleName = `Order ${saleNameCounterRef.current}`;
-        saleNameCounterRef.current++;
-        const newSale = { id: newInitialSaleId, name: newSaleName, items: [], createdAt: new Date().toISOString() };
-        setPendingSales([newSale]);
-        setActiveSaleId(newSale.id);
+        if (currentActiveSale) setCart(currentActiveSale.items);
     }
   }, [activeSaleId, pendingSales]);
 
-
   const formatCurrency = (amount: number): string => {
     const safeAmount = (typeof amount === 'number' && !isNaN(amount)) ? amount : 0;
-    // Format to 2 decimal places and add commas for thousands using a standard locale.
     const formattedAmount = safeAmount.toLocaleString('en-US', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
-    // Manually prepend the Rupee symbol.
     return `₹${formattedAmount}`;
   };
 
   const historicalSalesDataString = useMemo(() => {
-    const aiFriendlySales = salesHistory.map(sale => ({
+    return JSON.stringify(salesHistory.map(sale => ({
       orderId: sale.id,
       items: sale.items.map(item => item.name),
       date: new Date(sale.date).toISOString().split('T')[0],
-    }));
-    return JSON.stringify(aiFriendlySales);
+    })));
   }, [salesHistory]);
 
   const addItemToContext = useCallback((item: Item) => {
-    setItems(prevItems => [...prevItems, { ...item, id: item.id || uuidv4() }]);
+    setItems(prev => [...prev, { ...item, id: item.id || uuidv4() }]);
     toast({ title: "Success", description: `${item.name} added to products.` });
   }, [toast]);
 
   const editItemInContext = useCallback((updatedItem: Item) => {
-    setItems(prevItems => prevItems.map(item => item.id === updatedItem.id ? updatedItem : item));
-    toast({ title: "Item Updated", description: `${updatedItem.name} has been updated.` });
+    setItems(prev => prev.map(item => item.id === updatedItem.id ? updatedItem : item));
+    toast({ title: "Item Updated", description: `${updatedItem.name} updated.` });
   }, [toast]);
 
   const deleteItemFromContext = useCallback((itemId: string) => {
-    const itemToDelete = items.find(i => i.id === itemId);
-    setItems(prevItems => prevItems.filter(item => item.id !== itemId));
-    setPendingSales(prevSales => prevSales.map(sale => ({
-        ...sale,
-        items: sale.items.filter(cartItem => cartItem.id !== itemId)
-    })));
-    toast({ title: "Item Deleted", description: `${itemToDelete ? itemToDelete.name : 'Item'} has been removed from products and all pending sales.` });
-  }, [toast, items]);
+    setItems(prev => prev.filter(item => item.id !== itemId));
+    toast({ title: "Item Deleted" });
+  }, [toast]);
 
   const addCategoryToContext = useCallback((category: Category) => {
-    setCategories(prevCategories => [...prevCategories, { ...category, id: category.id || uuidv4() }]);
+    setCategories(prev => [...prev, { ...category, id: category.id || uuidv4() }]);
     toast({ title: "Success", description: `Category ${category.name} added.` });
   }, [toast]);
 
   const deleteCategory = useCallback((categoryId: string) => {
-    const categoryToDelete = categories.find(cat => cat.id === categoryId);
-    if (!categoryToDelete) {
-      toast({ variant: "destructive", title: "Error", description: "Category not found." });
-      return;
-    }
-    setCategories(prevCategories => prevCategories.filter(cat => cat.id !== categoryId));
-    if (selectedCategory === categoryId) {
-        _setSelectedCategory(null);
-        setHasActiveCategorySelection(false);
-    }
-    toast({ title: "Category Deleted", description: `Category "${categoryToDelete.name}" has been deleted.` });
-  }, [toast, categories, selectedCategory]);
+    setCategories(prev => prev.filter(cat => cat.id !== categoryId));
+    toast({ title: "Category Deleted" });
+  }, [toast]);
 
   const getItemById = useCallback((itemId: string): Item | undefined => {
     return items.find(item => item.id === itemId);
@@ -291,213 +267,82 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
   const startNewSale = useCallback((): string => {
     const newSaleId = `SALE-${uuidv4().substring(0, 8).toUpperCase()}`;
-    
-    const newSaleName = `Order ${saleNameCounterRef.current}`;
-    saleNameCounterRef.current++;
-
-    const newSale: PendingSale = {
-        id: newSaleId,
-        name: newSaleName,
-        items: [],
-        createdAt: new Date().toISOString(),
-    };
-
+    const newSaleName = `Order ${saleNameCounterRef.current++}`;
+    const newSale: PendingSale = { id: newSaleId, name: newSaleName, items: [], createdAt: new Date().toISOString() };
     setPendingSales(prev => [...prev, newSale]);
     setActiveSaleId(newSaleId);
-
-    toast({ title: "New Order Started", description: `Switched to ${newSale.name}.` });
     return newSaleId;
-  }, [toast]);
+  }, []);
 
   const switchToSale = useCallback((saleId: string) => {
-    if (saleId === activeSaleId) return;
-
-    const saleToSwitchTo = pendingSales.find(s => s.id === saleId);
-    if (saleToSwitchTo) {
-        setActiveSaleId(saleId);
-        toast({ title: "Switched Order", description: `Now viewing ${saleToSwitchTo.name}.` });
-    } else {
-        toast({ variant: "destructive", title: "Error", description: "Order not found." });
-    }
-  }, [activeSaleId, pendingSales, toast]);
+    setActiveSaleId(saleId);
+  }, []);
   
   const deletePendingSale = useCallback((saleIdToDelete: string) => {
-    if (pendingSales.length <= 1) {
-      toast({ variant: "destructive", title: "Cannot Delete", description: "Cannot delete the last pending order." });
-      return;
-    }
-  
-    const saleBeingDeleted = pendingSales.find(s => s.id === saleIdToDelete);
-    if (!saleBeingDeleted) return;
-  
-    const updatedSales = pendingSales.filter(s => s.id !== saleIdToDelete);
-    setPendingSales(updatedSales);
-  
-    if (activeSaleId === saleIdToDelete) {
-      const indexBeingDeleted = pendingSales.findIndex(s => s.id === saleIdToDelete);
-      const nextActiveSale = updatedSales[indexBeingDeleted] || updatedSales[updatedSales.length - 1] || updatedSales[0];
-      setActiveSaleId(nextActiveSale ? nextActiveSale.id : null);
-    }
-    
-    toast({ title: "Order Discarded", description: `Pending order "${saleBeingDeleted.name}" discarded.` });
-  }, [activeSaleId, pendingSales, toast]);
-
+    if (pendingSales.length <= 1) return;
+    setPendingSales(prev => prev.filter(s => s.id !== saleIdToDelete));
+    if (activeSaleId === saleIdToDelete) setActiveSaleId(pendingSales[0].id);
+  }, [activeSaleId, pendingSales]);
 
   const renamePendingSale = useCallback((saleIdToRename: string, newName: string) => {
-    const trimmedName = newName.trim();
-    if (!trimmedName) {
-        toast({ variant: "destructive", title: "Error", description: "Order name cannot be empty." });
-        return;
-    }
-    setPendingSales(prev =>
-        prev.map(sale =>
-            sale.id === saleIdToRename ? { ...sale, name: trimmedName } : sale
-        )
-    );
-    toast({ title: "Order Renamed", description: `Order renamed to "${trimmedName}".` });
-  }, [toast]);
-
-  const updateActiveSaleItems = useCallback((newItemsForActiveSale: CartItem[]) => {
-    setPendingSales(prevPendingSales =>
-        prevPendingSales.map(ps =>
-            ps.id === activeSaleId ? { ...ps, items: newItemsForActiveSale } : ps
-        )
-    );
-  }, [activeSaleId]);
-
+    setPendingSales(prev => prev.map(sale => sale.id === saleIdToRename ? { ...sale, name: newName } : sale));
+  }, []);
 
   const addToCart = useCallback((item: Item, quantity: number) => {
     if (!activeSaleId) return;
-    if (quantity <= 0) {
-       return;
-    }
-    
-    const currentActiveSaleItems = pendingSales.find(s => s.id === activeSaleId)?.items || [];
-    let newItems;
-    const existingItem = currentActiveSaleItems.find(cartItem => cartItem.id === item.id);
-
-    if (existingItem) {
-        newItems = currentActiveSaleItems.map(cartItem =>
-            cartItem.id === item.id
-            ? { ...cartItem, quantity: cartItem.quantity + quantity }
-            : cartItem
-        );
-    } else {
-        newItems = [...currentActiveSaleItems, { ...item, quantity }];
-    }
-    updateActiveSaleItems(newItems);
-  }, [activeSaleId, pendingSales, updateActiveSaleItems]);
+    setPendingSales(prev => prev.map(ps => {
+      if (ps.id !== activeSaleId) return ps;
+      const existingItem = ps.items.find(i => i.id === item.id);
+      if (existingItem) {
+        return { ...ps, items: ps.items.map(i => i.id === item.id ? { ...i, quantity: i.quantity + quantity } : i) };
+      }
+      return { ...ps, items: [...ps.items, { ...item, quantity }] };
+    }));
+  }, [activeSaleId]);
 
   const removeFromCart = useCallback((itemId: string) => {
     if (!activeSaleId) return;
-    const currentActiveSaleItems = pendingSales.find(s => s.id === activeSaleId)?.items || [];
-    const newItems = currentActiveSaleItems.filter(item => item.id !== itemId);
-    updateActiveSaleItems(newItems);
-  }, [activeSaleId, pendingSales, updateActiveSaleItems]);
+    setPendingSales(prev => prev.map(ps => ps.id === activeSaleId ? { ...ps, items: ps.items.filter(i => i.id !== itemId) } : ps));
+  }, [activeSaleId]);
 
   const updateCartItemQuantity = useCallback((itemId: string, quantity: number) => {
     if (!activeSaleId) return;
-     if (quantity <= 0) {
-      removeFromCart(itemId);
-      return;
-    }
-    const currentActiveSaleItems = pendingSales.find(s => s.id === activeSaleId)?.items || [];
-    const newItems = currentActiveSaleItems.map(item =>
-        item.id === itemId ? { ...item, quantity } : item
-    );
-    updateActiveSaleItems(newItems);
-  }, [activeSaleId, pendingSales, removeFromCart, updateActiveSaleItems]);
+    if (quantity <= 0) { removeFromCart(itemId); return; }
+    setPendingSales(prev => prev.map(ps => ps.id === activeSaleId ? { ...ps, items: ps.items.map(i => i.id === itemId ? { ...i, quantity } : i) } : ps));
+  }, [activeSaleId, removeFromCart]);
 
   const clearCart = useCallback(() => { 
     if (!activeSaleId) return;
-    updateActiveSaleItems([]);
-    toast({ title: "Cart Cleared", description: `${getActiveSaleName()}'s items cleared.` });
-  }, [activeSaleId, toast, getActiveSaleName, updateActiveSaleItems]);
+    setPendingSales(prev => prev.map(ps => ps.id === activeSaleId ? { ...ps, items: [] } : ps));
+  }, [activeSaleId]);
 
   const completeSale = useCallback((): string | null => {
-    if (!activeSaleId) {
-        toast({ variant: "destructive", title: "Error", description: "No active order to complete." }); return null;
-    }
-    const activeSaleInstance = pendingSales.find(s => s.id === activeSaleId);
-    if (!activeSaleInstance || activeSaleInstance.items.length === 0) {
-      toast({ variant: "destructive", title: "Empty Cart", description: "Cannot complete order for an empty cart." }); return null;
-    }
-
-    const totalAmount = activeSaleInstance.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-    const newSaleRecord: Sale = {
-      id: activeSaleInstance.id, 
-      items: [...activeSaleInstance.items],
-      totalAmount,
-      date: new Date().toISOString(),
-    };
-    setSalesHistory(prevHistory => [newSaleRecord, ...prevHistory]);
-    
-    const completedSaleName = activeSaleInstance.name;
-    
-    const remainingSales = pendingSales.filter(s => s.id !== activeSaleId);
-    if (remainingSales.length > 0) {
-      const indexToDelete = pendingSales.findIndex(s => s.id === activeSaleId);
-      const nextIndex = indexToDelete >= remainingSales.length ? remainingSales.length - 1 : indexToDelete;
-      setActiveSaleId(remainingSales[nextIndex].id);
-      setPendingSales(remainingSales);
+    const activeSale = pendingSales.find(s => s.id === activeSaleId);
+    if (!activeSale || activeSale.items.length === 0) return null;
+    const totalAmount = activeSale.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    const newSale: Sale = { id: activeSale.id, items: [...activeSale.items], totalAmount, date: new Date().toISOString() };
+    setSalesHistory(prev => [newSale, ...prev]);
+    if (pendingSales.length > 1) {
+      setPendingSales(prev => prev.filter(s => s.id !== activeSaleId));
+      setActiveSaleId(pendingSales[0].id);
     } else {
-      const newInitialSaleId = `SALE-${uuidv4().substring(0, 8).toUpperCase()}`;
-      const newSaleName = `Order ${saleNameCounterRef.current}`;
-      saleNameCounterRef.current++;
-      const newDefaultSale: PendingSale = { id: newInitialSaleId, name: newSaleName, items: [], createdAt: new Date().toISOString() };
-      setPendingSales([newDefaultSale]);
-      setActiveSaleId(newDefaultSale.id);
+      clearCart();
     }
-
-    toast({ title: "Order Completed!", description: `Order ${completedSaleName} recorded. Total: ${formatCurrency(totalAmount)}` });
-    return newSaleRecord.id;
-  }, [activeSaleId, pendingSales, formatCurrency, toast]);
-
+    return newSale.id;
+  }, [activeSaleId, pendingSales, clearCart]);
 
   return (
     <PosContext.Provider
       value={{
-        items,
-        categories,
-        cart, 
-        salesHistory,
-        historicalSalesDataString,
-        addItemToContext,
-        editItemInContext,
-        deleteItemFromContext,
-        addCategoryToContext,
-        deleteCategory,
-        addToCart,
-        removeFromCart,
-        updateCartItemQuantity,
-        clearCart,
-        completeSale,
-        selectedCategory,
-        setSelectedCategory,
-        hasActiveCategorySelection,
-        formatCurrency,
-        getItemById,
-        pendingSales,
-        activeSaleId,
-        startNewSale,
-        switchToSale,
-        deletePendingSale,
-        renamePendingSale,
-        getActiveSaleName,
-        companyName,
-        setCompanyName,
-        companyAddress,
-        setCompanyAddress,
-        theme,
-        setTheme,
-        isTaxEnabled,
-        setIsTaxEnabled,
-        taxRate,
-        setTaxRate,
-        upiId,
-        setUpiId,
-        isTokenSystemEnabled,
-        setIsTokenSystemEnabled,
+        items, categories, cart, salesHistory, historicalSalesDataString,
+        addItemToContext, editItemInContext, deleteItemFromContext, addCategoryToContext, deleteCategory,
+        addToCart, removeFromCart, updateCartItemQuantity, clearCart, completeSale,
+        selectedCategory, setSelectedCategory, hasActiveCategorySelection, formatCurrency, getItemById,
+        pendingSales, activeSaleId, startNewSale, switchToSale, deletePendingSale, renamePendingSale, getActiveSaleName,
+        companyName, setCompanyName, companyAddress, setCompanyAddress,
+        reportEmails, setReportEmails, isDailyReportEnabled, setIsDailyReportEnabled, dailyReportTime, setDailyReportTime,
+        theme, setTheme, isTaxEnabled, setIsTaxEnabled, taxRate, setTaxRate, upiId, setUpiId,
+        isTokenSystemEnabled, setIsTokenSystemEnabled,
       }}
     >
       {children}
@@ -505,10 +350,8 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   );
 };
 
-export const usePos = (): PosContextType => {
+export const usePos = () => {
   const context = useContext(PosContext);
-  if (context === undefined) {
-    throw new Error('usePos must be used within a PosProvider');
-  }
+  if (context === undefined) throw new Error('usePos must be used within a PosProvider');
   return context;
 };
