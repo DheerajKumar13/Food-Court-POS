@@ -1,4 +1,3 @@
-
 "use client";
 
 import type { Item, Category, CartItem, Sale, PosContextType, PendingSale, ThemeSetting, CsvMapping, MappingEntry } from '@/types';
@@ -49,8 +48,9 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   // Auth State
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [isAuthLoading, setIsAuthLoading] = useState<boolean>(true);
+  const [isDataLoaded, setIsDataLoaded] = useState<boolean>(false);
 
-  // Core Data State
+  // Core Data State - Initialize with mock data as fallback, but we'll override in useEffect
   const [items, setItems] = useState<Item[]>(MOCK_ITEMS);
   const [categories, setCategories] = useState<Category[]>(MOCK_CATEGORIES);
   const [salesHistory, setSalesHistory] = useState<Sale[]>(MOCK_INITIAL_SALES_HISTORY);
@@ -77,23 +77,16 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const saleNameCounterRef = useRef(101); 
 
   // Pending Sales (Tab System)
-  const [pendingSales, setPendingSales] = useState<PendingSale[]>(() => {
-    const initialSaleId = `SALE-${uuidv4().substring(0, 8).toUpperCase()}`;
-    return [{ id: initialSaleId, name: "Order 100", items: [], createdAt: new Date().toISOString() }];
-  });
+  const [pendingSales, setPendingSales] = useState<PendingSale[]>([]);
   const [activeSaleId, setActiveSaleId] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!activeSaleId && pendingSales.length > 0) {
-      setActiveSaleId(pendingSales[0].id);
-    }
-  }, [activeSaleId, pendingSales]);
 
   // Load from LocalStorage on mount
   useEffect(() => {
-    const load = (key: string) => typeof window !== 'undefined' ? localStorage.getItem(key) : null;
+    if (typeof window === 'undefined') return;
     
     try {
+      const load = (key: string) => localStorage.getItem(key);
+      
       const storedAuth = load(STORAGE_KEYS.AUTH_TOKEN);
       if (storedAuth === 'lorven-authenticated') setIsAuthenticated(true);
       
@@ -141,26 +134,39 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
       const storedCsvMapping = load(STORAGE_KEYS.CSV_MAPPING);
       if (storedCsvMapping) setCsvMappingState(JSON.parse(storedCsvMapping));
+
+      // Initialize pending sales after loading
+      const initialSaleId = `SALE-${uuidv4().substring(0, 8).toUpperCase()}`;
+      setPendingSales([{ id: initialSaleId, name: "Order 100", items: [], createdAt: new Date().toISOString() }]);
+      setActiveSaleId(initialSaleId);
       
+      setIsDataLoaded(true);
       setIsAuthLoading(false);
     } catch (e) {
       console.warn("Failed to load settings from storage", e);
       setIsAuthLoading(false);
+      setIsDataLoaded(true);
     }
   }, []);
 
-  // Save Core Data to LocalStorage when changed
+  // Save Core Data to LocalStorage when changed - only after initial load
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.ITEMS, JSON.stringify(items));
-  }, [items]);
+    if (isDataLoaded) {
+      localStorage.setItem(STORAGE_KEYS.ITEMS, JSON.stringify(items));
+    }
+  }, [items, isDataLoaded]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(categories));
-  }, [categories]);
+    if (isDataLoaded) {
+      localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(categories));
+    }
+  }, [categories, isDataLoaded]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.SALES_HISTORY, JSON.stringify(salesHistory));
-  }, [salesHistory]);
+    if (isDataLoaded) {
+      localStorage.setItem(STORAGE_KEYS.SALES_HISTORY, JSON.stringify(salesHistory));
+    }
+  }, [salesHistory, isDataLoaded]);
 
   // Theme Management
   useEffect(() => {
@@ -181,7 +187,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
   // Daily Report Trigger Logic (IST)
   useEffect(() => {
-    if (!isDailyReportEnabled) return;
+    if (!isDailyReportEnabled || !isDataLoaded) return;
 
     const checkReportTime = () => {
       const now = new Date();
@@ -227,7 +233,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
     const intervalId = setInterval(checkReportTime, 30000); 
     return () => clearInterval(intervalId);
-  }, [isDailyReportEnabled, dailyReportTime, salesHistory, reportEmails, companyName, toast]);
+  }, [isDailyReportEnabled, dailyReportTime, salesHistory, reportEmails, companyName, toast, isDataLoaded]);
 
   // Derived active cart
   const cart = useMemo(() => {
