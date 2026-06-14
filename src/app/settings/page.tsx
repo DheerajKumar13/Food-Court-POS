@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
-import { Save, Settings, Building, Palette, ReceiptText, SlidersHorizontal, FileSpreadsheet, Plus, Trash2, Mail, Clock } from 'lucide-react';
+import { Save, Settings, Building, Palette, ReceiptText, SlidersHorizontal, FileSpreadsheet, Plus, Trash2, Mail, Clock, Phone } from 'lucide-react';
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -29,6 +29,7 @@ export default function SettingsPage() {
   const { 
     companyName, setCompanyName, 
     companyAddress, setCompanyAddress,
+    companyPhone, setCompanyPhone,
     reportEmails, setReportEmails,
     isDailyReportEnabled, setIsDailyReportEnabled,
     dailyReportTime, setDailyReportTime,
@@ -43,6 +44,7 @@ export default function SettingsPage() {
 
   const [currentCompanyName, setCurrentCompanyName] = useState(companyName);
   const [currentCompanyAddress, setCurrentCompanyAddress] = useState(companyAddress);
+  const [currentCompanyPhone, setCurrentCompanyPhone] = useState(companyPhone);
   const [currentReportEmails, setCurrentReportEmails] = useState(reportEmails);
   const [currentDailyReportTime, setCurrentDailyReportTime] = useState(dailyReportTime);
   const [activeSection, setActiveSection] = useState<SettingSection>("companyName");
@@ -58,11 +60,12 @@ export default function SettingsPage() {
   useEffect(() => {
     setCurrentCompanyName(companyName);
     setCurrentCompanyAddress(companyAddress);
+    setCurrentCompanyPhone(companyPhone);
     setCurrentReportEmails(reportEmails);
     setCurrentDailyReportTime(dailyReportTime);
     setCurrentUpiId(upiId);
     setCurrentCsvMapping(csvMapping);
-  }, [companyName, companyAddress, reportEmails, dailyReportTime, upiId, csvMapping]);
+  }, [companyName, companyAddress, companyPhone, reportEmails, dailyReportTime, upiId, csvMapping]);
 
   useEffect(() => {
     setCurrentTaxRatePercentage((taxRate * 100).toFixed(2));
@@ -71,6 +74,7 @@ export default function SettingsPage() {
   const handleSaveCompanyInfo = () => {
     setCompanyName(currentCompanyName);
     setCompanyAddress(currentCompanyAddress);
+    setCompanyPhone(currentCompanyPhone);
     setReportEmails(currentReportEmails);
     setDailyReportTime(currentDailyReportTime);
     toast({ title: "Company Info Saved" });
@@ -177,6 +181,10 @@ export default function SettingsPage() {
                   <div className="space-y-2">
                     <Label htmlFor="company-address-input">Company Address</Label>
                     <Textarea id="company-address-input" value={currentCompanyAddress} onChange={(e) => setCurrentCompanyAddress(e.target.value)} rows={2} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="company-phone-input" className="flex items-center"><Phone className="mr-2 h-4 w-4" /> Company Phone Number</Label>
+                    <Input id="company-phone-input" value={currentCompanyPhone} onChange={(e) => setCurrentCompanyPhone(e.target.value)} placeholder="+91 12345 67890" />
                   </div>
                   <div className="border-t pt-6 space-y-6">
                     <div className="flex items-center justify-between">

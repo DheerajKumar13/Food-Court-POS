@@ -12,6 +12,7 @@ const PosContext = createContext<PosContextType | undefined>(undefined);
 
 const COMPANY_NAME_STORAGE_KEY = 'lorvenPosCompanyName';
 const COMPANY_ADDRESS_STORAGE_KEY = 'lorvenPosCompanyAddress';
+const COMPANY_PHONE_STORAGE_KEY = 'lorvenPosCompanyPhone';
 const REPORT_EMAILS_STORAGE_KEY = 'lorvenPosReportEmails';
 const IS_DAILY_REPORT_ENABLED_STORAGE_KEY = 'lorvenPosIsDailyReportEnabled';
 const DAILY_REPORT_TIME_STORAGE_KEY = 'lorvenPosDailyReportTime';
@@ -24,6 +25,7 @@ const CSV_MAPPING_STORAGE_KEY = 'lorvenPosCsvMapping';
 
 const DEFAULT_COMPANY_NAME = 'LorvenPOS';
 const DEFAULT_COMPANY_ADDRESS = '123 Tech Lane, Innovation City, 45678';
+const DEFAULT_COMPANY_PHONE = '';
 const DEFAULT_TAX_RATE = 0.08;
 const DEFAULT_UPI_ID = 'your-upi-id@example';
 const DEFAULT_REPORT_TIME = '20:00';
@@ -44,6 +46,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
   const [companyName, setCompanyNameState] = useState<string>(DEFAULT_COMPANY_NAME);
   const [companyAddress, setCompanyAddressState] = useState<string>(DEFAULT_COMPANY_ADDRESS);
+  const [companyPhone, setCompanyPhoneState] = useState<string>(DEFAULT_COMPANY_PHONE);
   const [reportEmails, setReportEmailsState] = useState<string>('');
   const [isDailyReportEnabled, setIsDailyReportEnabledState] = useState<boolean>(false);
   const [dailyReportTime, setDailyReportTimeState] = useState<string>(DEFAULT_REPORT_TIME);
@@ -63,6 +66,9 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
     const storedCompanyAddress = localStorage.getItem(COMPANY_ADDRESS_STORAGE_KEY);
     if (storedCompanyAddress) setCompanyAddressState(storedCompanyAddress);
+
+    const storedCompanyPhone = localStorage.getItem(COMPANY_PHONE_STORAGE_KEY);
+    if (storedCompanyPhone) setCompanyPhoneState(storedCompanyPhone);
 
     const storedEmails = localStorage.getItem(REPORT_EMAILS_STORAGE_KEY);
     if (storedEmails) setReportEmailsState(storedEmails);
@@ -159,6 +165,11 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     localStorage.setItem(COMPANY_ADDRESS_STORAGE_KEY, newAddress);
   }, []);
 
+  const setCompanyPhone = useCallback((phone: string) => {
+    setCompanyPhoneState(phone);
+    localStorage.setItem(COMPANY_PHONE_STORAGE_KEY, phone);
+  }, []);
+
   const setReportEmails = useCallback((emails: string) => {
     setReportEmailsState(emails);
     localStorage.setItem(REPORT_EMAILS_STORAGE_KEY, emails);
@@ -207,7 +218,6 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
   const formatCurrency = useCallback((amount: number): string => {
     const safeAmount = (typeof amount === 'number' && !isNaN(amount)) ? amount : 0;
-    // Force the Indian Rupee symbol \u20B9 (₹)
     return `\u20B9${safeAmount.toLocaleString('en-IN', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
@@ -352,7 +362,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         addToCart, removeFromCart, updateCartItemQuantity, clearCart, completeSale,
         selectedCategory, setSelectedCategory, hasActiveCategorySelection, formatCurrency, getItemById,
         pendingSales, activeSaleId, startNewSale, switchToSale, deletePendingSale, renamePendingSale, getActiveSaleName,
-        companyName, setCompanyName, companyAddress, setCompanyAddress,
+        companyName, setCompanyName, companyAddress, setCompanyAddress, companyPhone, setCompanyPhone,
         reportEmails, setReportEmails, isDailyReportEnabled, setIsDailyReportEnabled, dailyReportTime, setDailyReportTime,
         theme, setTheme, isTaxEnabled, setIsTaxEnabled, taxRate, setTaxRate, upiId, setUpiId,
         isTokenSystemEnabled, setIsTokenSystemEnabled,

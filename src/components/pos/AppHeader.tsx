@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { usePos } from '@/context/PosContext';
-import { Home, Boxes, BarChart3, ShoppingCart, Settings } from 'lucide-react';
+import { Home, Boxes, BarChart3, ShoppingCart, Settings, ClipboardList } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { CurrentTime } from './CurrentTime';
@@ -23,6 +23,7 @@ export function AppHeader({ className }: AppHeaderProps) {
     { href: "/", label: "Home", icon: Home },
     { href: "/inventory", label: "Inventory", icon: Boxes },
     { href: "/reports/sales", label: "Sale Report", icon: BarChart3 },
+    { href: "/reports/needed-goods", label: "Needed Goods", icon: ClipboardList },
   ];
 
   return (
@@ -39,7 +40,7 @@ export function AppHeader({ className }: AppHeaderProps) {
         
         <nav className="flex items-center space-x-1 sm:space-x-2">
           {navLinks.map(link => (
-             <Button key={link.href} variant={pathname === link.href ? "default" : "outline"} size="sm" asChild className="hidden sm:inline-flex">
+             <Button key={link.href} variant={pathname === link.href ? "default" : "outline"} size="sm" asChild className="hidden xl:inline-flex">
                <Link href={link.href}>
                  <link.icon className="mr-2 h-4 w-4" />
                  {link.label}
@@ -48,7 +49,7 @@ export function AppHeader({ className }: AppHeaderProps) {
             )
           )}
           {navLinks.map(link => (
-             <Button key={`${link.href}-mobile`} variant={pathname === link.href ? "default" : "ghost"} size="icon" asChild className="sm:hidden">
+             <Button key={`${link.href}-mobile`} variant={pathname === link.href ? "default" : "ghost"} size="icon" asChild className="xl:hidden">
                <Link href={link.href} aria-label={link.label}>
                  <link.icon className="h-5 w-5" />
                </Link>
