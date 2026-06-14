@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Textarea } from '@/components/ui/textarea';
 import { usePos } from '@/context/PosContext';
 import { 
   ClipboardList, 
@@ -20,7 +21,8 @@ import {
   Plus, 
   Minus,
   MessageCircle,
-  Phone
+  Phone,
+  StickyNote
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -32,47 +34,50 @@ interface GoodsItem {
   quantity: number;
 }
 
-const DEFAULT_ITEMS: Record<GoodsCategory, string[]> = {
-  "Upahar": ["Pizza Base", "Sandwich Bread", "Garlic bread", "Burger buns"],
-  "Kirana": ["Oil", "Salt", "Sugar", "Flour", "Spices"],
-  "Zomato": ["Packing Boxes", "Disposable Spoons", "Tissue Papers"],
-  "Goods": ["Cleaning Liquid", "Hand Wash", "Trash Bags"]
-};
+const DEFAULT_UPAHAR_ITEMS = ["Pizza Base", "Sandwich Bread", "Garlic bread", "Burger buns"];
 
 export default function NeededGoodsPage() {
   const { companyName, companyPhone } = usePos();
   const { toast } = useToast();
   
   const [activeTab, setActiveTab] = useState<GoodsCategory>("Upahar");
-  const [neededItems, setNeededItems] = useState<Record<GoodsCategory, GoodsItem[]>>({
-    "Upahar": DEFAULT_ITEMS["Upahar"].map(name => ({ name, quantity: 0 })),
-    "Kirana": DEFAULT_ITEMS["Kirana"].map(name => ({ name, quantity: 0 })),
-    "Zomato": DEFAULT_ITEMS["Zomato"].map(name => ({ name, quantity: 0 })),
-    "Goods": DEFAULT_ITEMS["Goods"].map(name => ({ name, quantity: 0 })),
+  
+  // State for Upahar (Structured list)
+  const [upaharItems, setUpaharItems] = useState<GoodsItem[]>(
+    DEFAULT_UPAHAR_ITEMS.map(name => ({ name, quantity: 0 }))
+  );
+  
+  // State for notepad categories (Kirana, Zomato, Goods)
+  const [categoryNotes, setCategoryNotes] = useState<Record<Exclude<GoodsCategory, "Upahar">, string>>({
+    "Kirana": "",
+    "Zomato": "",
+    "Goods": "",
   });
   
   const [recipientPhone, setRecipientPhone] = useState("");
 
-  const handleQuantityChange = (category: GoodsCategory, itemName: string, change: number) => {
-    setNeededItems(prev => ({
-      ...prev,
-      [category]: prev[category].map(item => 
-        item.name === itemName 
-          ? { ...item, quantity: Math.max(0, item.quantity + change) } 
-          : item
-      )
-    }));
+  const handleUpaharQuantityChange = (itemName: string, change: number) => {
+    setUpaharItems(prev => prev.map(item => 
+      item.name === itemName 
+        ? { ...item, quantity: Math.max(0, item.quantity + change) } 
+        : item
+    ));
   };
 
-  const handleManualQuantityChange = (category: GoodsCategory, itemName: string, value: string) => {
+  const handleUpaharManualQuantityChange = (itemName: string, value: string) => {
     const numValue = parseInt(value) || 0;
-    setNeededItems(prev => ({
+    setUpaharItems(prev => prev.map(item => 
+      item.name === itemName 
+        ? { ...item, quantity: Math.max(0, numValue) } 
+        : item
+    ));
+  };
+
+  const handleNoteChange = (value: string) => {
+    if (activeTab === "Upahar") return;
+    setCategoryNotes(prev => ({
       ...prev,
-      [category]: prev[category].map(item => 
-        item.name === itemName 
-          ? { ...item, quantity: Math.max(0, numValue) } 
-          : item
-      )
+      [activeTab]: value
     }));
   };
 
@@ -86,18 +91,31 @@ export default function NeededGoodsPage() {
       return;
     }
 
-    const itemsToOrder = neededItems[activeTab].filter(item => item.quantity > 0);
-    
-    if (itemsToOrder.length === 0) {
-      toast({
-        title: "No Items Selected",
-        description: `Please add quantities for items in the ${activeTab} section.`,
-        variant: "destructive"
-      });
-      return;
+    let itemLines = "";
+    if (activeTab === "Upahar") {
+      const itemsToOrder = upaharItems.filter(item => item.quantity > 0);
+      if (itemsToOrder.length === 0) {
+        toast({
+          title: "No Items Selected",
+          description: "Please add quantities for items in the Upahar section.",
+          variant: "destructive"
+        });
+        return;
+      }
+      itemLines = itemsToOrder.map(item => `- ${item.name}: ${item.quantity}`).join('\n');
+    } else {
+      const note = categoryNotes[activeTab].trim();
+      if (!note) {
+        toast({
+          title: "Notepad is Empty",
+          description: `Please type your requirements in the ${activeTab} notepad.`,
+          variant: "destructive"
+        });
+        return;
+      }
+      itemLines = note;
     }
 
-    const itemLines = itemsToOrder.map(item => `- ${item.name}: ${item.quantity}`).join('\n');
     const message = `Hi, this is ${companyName}.\n\nWe need following items for ${activeTab}:\n\n${itemLines}\n\nThank you.`;
     
     const encodedMessage = encodeURIComponent(message);
@@ -179,50 +197,69 @@ export default function NeededGoodsPage() {
                       {activeTab} Inventory Needs
                     </CardTitle>
                     <CardDescription>
-                      Specify quantities for items needed from {activeTab}.
+                      {activeTab === "Upahar" 
+                        ? "Specify quantities for pre-defined bakery items." 
+                        : `Type your ${activeTab} requirements in the notepad below.`}
                     </CardDescription>
                   </div>
-                  <categoryIcons.Zomato className="h-8 w-8 text-primary/30" />
+                  {activeTab === "Upahar" ? <Store className="h-8 w-8 text-primary/30" /> : <StickyNote className="h-8 w-8 text-primary/30" />}
                 </div>
               </CardHeader>
-              <CardContent className="flex-grow p-0">
-                <ScrollArea className="h-full max-h-[50vh] p-6">
-                  <div className="space-y-4">
-                    {neededItems[activeTab].map((item) => (
-                      <div 
-                        key={item.name} 
-                        className="flex items-center justify-between p-4 bg-muted/10 rounded-xl hover:bg-muted/20 transition-all border border-transparent hover:border-primary/20"
-                      >
-                        <span className="font-semibold text-lg">{item.name}</span>
-                        <div className="flex items-center gap-3">
-                          <Button 
-                            variant="outline" 
-                            size="icon" 
-                            className="h-10 w-10 rounded-full"
-                            onClick={() => handleQuantityChange(activeTab, item.name, -1)}
-                          >
-                            <Minus className="h-4 w-4" />
-                          </Button>
-                          <Input 
-                            type="number"
-                            className="w-20 text-center h-10 font-bold text-lg"
-                            value={item.quantity === 0 ? "" : item.quantity}
-                            placeholder="0"
-                            onChange={(e) => handleManualQuantityChange(activeTab, item.name, e.target.value)}
-                          />
-                          <Button 
-                            variant="outline" 
-                            size="icon"
-                            className="h-10 w-10 rounded-full"
-                            onClick={() => handleQuantityChange(activeTab, item.name, 1)}
-                          >
-                            <Plus className="h-4 w-4" />
-                          </Button>
+              
+              <CardContent className="flex-grow p-6">
+                {activeTab === "Upahar" ? (
+                  <ScrollArea className="h-full max-h-[50vh]">
+                    <div className="space-y-4 pr-4">
+                      {upaharItems.map((item) => (
+                        <div 
+                          key={item.name} 
+                          className="flex items-center justify-between p-4 bg-muted/10 rounded-xl hover:bg-muted/20 transition-all border border-transparent hover:border-primary/20"
+                        >
+                          <span className="font-semibold text-lg">{item.name}</span>
+                          <div className="flex items-center gap-3">
+                            <Button 
+                              variant="outline" 
+                              size="icon" 
+                              className="h-10 w-10 rounded-full"
+                              onClick={() => handleUpaharQuantityChange(item.name, -1)}
+                            >
+                              <Minus className="h-4 w-4" />
+                            </Button>
+                            <Input 
+                              type="number"
+                              className="w-20 text-center h-10 font-bold text-lg"
+                              value={item.quantity === 0 ? "" : item.quantity}
+                              placeholder="0"
+                              onChange={(e) => handleUpaharManualQuantityChange(item.name, e.target.value)}
+                            />
+                            <Button 
+                              variant="outline" 
+                              size="icon"
+                              className="h-10 w-10 rounded-full"
+                              onClick={() => handleUpaharQuantityChange(item.name, 1)}
+                            >
+                              <Plus className="h-4 w-4" />
+                            </Button>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
+                  </ScrollArea>
+                ) : (
+                  <div className="h-full flex flex-col space-y-2">
+                    <Label htmlFor="notepad" className="text-sm font-bold flex items-center text-muted-foreground">
+                      <StickyNote className="mr-2 h-4 w-4" />
+                      {activeTab} Notepad
+                    </Label>
+                    <Textarea 
+                      id="notepad"
+                      placeholder={`Type what you need for ${activeTab} here... (e.g. 5kg Sugar, 2 boxes of tissue)`}
+                      className="flex-grow min-h-[300px] text-lg font-medium p-6 resize-none focus-visible:ring-primary shadow-inner"
+                      value={categoryNotes[activeTab as Exclude<GoodsCategory, "Upahar">]}
+                      onChange={(e) => handleNoteChange(e.target.value)}
+                    />
                   </div>
-                </ScrollArea>
+                )}
               </CardContent>
               
               <Separator />
