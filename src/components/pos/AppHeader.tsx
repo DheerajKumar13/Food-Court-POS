@@ -7,6 +7,7 @@ import { usePos } from '@/context/PosContext';
 import { Home, Boxes, BarChart3, ShoppingCart, Settings } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { CurrentTime } from './CurrentTime';
 
 interface AppHeaderProps {
   className?: string;
@@ -27,9 +28,15 @@ export function AppHeader({ className }: AppHeaderProps) {
   return (
     <header className={cn("bg-card border-b sticky top-0 z-40 shadow-sm", className)}>
       <div className="container mx-auto px-4 h-16 flex items-center justify-between">
-        <Link href="/" className="text-2xl font-headline font-bold text-primary hover:opacity-80 transition-opacity">
-          {companyName}
-        </Link>
+        <div className="flex items-center gap-4">
+          <Link href="/" className="text-2xl font-headline font-bold text-primary hover:opacity-80 transition-opacity">
+            {companyName}
+          </Link>
+          <div className="hidden lg:block">
+            <CurrentTime />
+          </div>
+        </div>
+        
         <nav className="flex items-center space-x-1 sm:space-x-2">
           {navLinks.map(link => (
              <Button key={link.href} variant={pathname === link.href ? "default" : "outline"} size="sm" asChild className="hidden sm:inline-flex">
@@ -67,6 +74,10 @@ export function AppHeader({ className }: AppHeaderProps) {
             </Link>
           </Button>
         </nav>
+      </div>
+      {/* Mobile Time View */}
+      <div className="lg:hidden flex justify-center pb-1 border-t border-border/50 pt-1 bg-muted/5">
+        <CurrentTime />
       </div>
     </header>
   );
