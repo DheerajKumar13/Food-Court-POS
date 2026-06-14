@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from 'react';
@@ -8,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { ShieldCheck, LockKeyhole, KeyRound } from 'lucide-react';
+import { ShieldCheck, LockKeyhole, KeyRound, MailQuestion } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 export default function LoginPage() {
@@ -38,6 +37,10 @@ export default function LoginPage() {
       }
       setIsLoading(false);
     }, 500);
+  };
+
+  const handleChangePassword = () => {
+    window.location.href = "mailto:dheerajkumarrapolu@gmail.com?subject=LorvenPOS Password Reset Request";
   };
 
   return (
@@ -98,7 +101,16 @@ export default function LoginPage() {
               </Button>
             </form>
           </CardContent>
-          <CardFooter className="justify-center">
+          <CardFooter className="flex flex-col gap-4">
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              className="text-muted-foreground hover:text-primary"
+              onClick={handleChangePassword}
+            >
+              <MailQuestion className="mr-2 h-4 w-4" />
+              Change Password / Support
+            </Button>
             <p className="text-xs text-muted-foreground text-center">
               This system is protected. Unauthorized access is prohibited.
             </p>
