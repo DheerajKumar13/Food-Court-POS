@@ -13,7 +13,7 @@ import { usePos } from '@/context/PosContext';
 import { 
   PlusCircle, Search, Trash2, List, UploadCloud, 
   FileSpreadsheet, CheckCircle, PackageSearch, XSquare, 
-  CheckSquare, Tags, Boxes, Edit3, AlertCircle
+  CheckSquare, Tags, Boxes, Edit3, AlertCircle, Info
 } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import Papa from 'papaparse';
@@ -29,17 +29,18 @@ import type { Item, MappingEntry } from '@/types';
 interface PreviewItem {
   id: string;
   name: string;
-  categoryId: string;
+  categoryId: string; // This will hold the raw string if not found
   categoryName?: string;
+  isNewCategory: boolean;
   priceRaw: string;
   itemCode?: string;
   isValid: boolean;
   parsedPrice?: number;
-  validationMessages: string[];
+  validationMessages: { message: string; type: 'error' | 'info' }[];
 }
 
 export default function InventoryPage() {
-  const { items, categories, formatCurrency, deleteItemFromContext, addItemToContext, csvMapping } = usePos();
+  const { items, categories, formatCurrency, deleteItemFromContext, addItemToContext, addCategoryToContext, csvMapping } = usePos();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -88,7 +89,6 @@ export default function InventoryPage() {
     const codeHeader = getHeaderFromMapping('itemCode');
 
     const previewList: PreviewItem[] = data.map((row) => {
-      // Robust header lookup (case-insensitive and trimmed)
       const getValue = (header: string) => {
         const key = Object.keys(row).find(k => k.trim().toLowerCase() === header.trim().toLowerCase());
         return key ? String(row[key] || "").trim() : "";
@@ -99,10 +99,9 @@ export default function InventoryPage() {
       const priceStr = getValue(priceHeader);
       const itemCode = getValue(codeHeader);
 
-      const validationMessages: string[] = [];
+      const validationMessages: { message: string; type: 'error' | 'info' }[] = [];
       let isValid = true;
       
-      // Clean price string: remove currency symbols, commas, etc.
       const cleanPriceStr = priceStr.replace(/[^\d.-]/g, '');
       let parsedPrice = parseFloat(cleanPriceStr);
       
@@ -111,18 +110,32 @@ export default function InventoryPage() {
         c.name.toLowerCase() === categoryStr.toLowerCase()
       );
 
-      if (!name) { validationMessages.push("Item name is missing."); isValid = false; }
-      if (!categoryStr) { validationMessages.push("Category is missing."); isValid = false; }
-      else if (!foundCategory) { validationMessages.push(`Category "${categoryStr}" not found.`); isValid = false; }
+      if (!name) { 
+        validationMessages.push({ message: "Item name is missing.", type: 'error' }); 
+        isValid = false; 
+      }
       
-      if (!priceStr) { validationMessages.push("Price is missing."); isValid = false; }
-      else if (isNaN(parsedPrice)) { validationMessages.push(`Invalid price: "${priceStr}"`); isValid = false; }
+      if (!categoryStr) { 
+        validationMessages.push({ message: "Category is missing.", type: 'error' }); 
+        isValid = false; 
+      } else if (!foundCategory) { 
+        validationMessages.push({ message: `New category "${categoryStr}" will be created.`, type: 'info' }); 
+      }
+      
+      if (!priceStr) { 
+        validationMessages.push({ message: "Price is missing.", type: 'error' }); 
+        isValid = false; 
+      } else if (isNaN(parsedPrice)) { 
+        validationMessages.push({ message: `Invalid price: "${priceStr}"`, type: 'error' }); 
+        isValid = false; 
+      }
 
       return {
         id: uuidv4(),
         name,
         categoryId: foundCategory?.id || categoryStr,
-        categoryName: foundCategory?.name,
+        categoryName: foundCategory?.name || categoryStr,
+        isNewCategory: !foundCategory,
         priceRaw: priceStr,
         itemCode,
         isValid,
@@ -137,11 +150,38 @@ export default function InventoryPage() {
   const handleConfirmImport = () => {
     const validItems = itemsToPreview.filter(i => i.isValid && i.parsedPrice !== undefined);
     
+    // Track categories created in this session to avoid duplicates
+    const sessionCategoryMap = new Map<string, string>(); // name -> id
+
     validItems.forEach(item => {
+      let categoryId = item.categoryId;
+
+      // If it's a new category, we need to create it or get the ID from session
+      if (item.isNewCategory) {
+        const lowerName = item.categoryName!.toLowerCase();
+        
+        // Check if we already created it in this batch
+        if (sessionCategoryMap.has(lowerName)) {
+          categoryId = sessionCategoryMap.get(lowerName)!;
+        } else {
+          // Check if it exists in the main categories list (in case it was added since preview)
+          const existing = categories.find(c => c.name.toLowerCase() === lowerName);
+          if (existing) {
+            categoryId = existing.id;
+          } else {
+            // Truly new - generate ID and add to system
+            const newId = `cat-${uuidv4().substring(0, 8).toUpperCase()}`;
+            addCategoryToContext({ id: newId, name: item.categoryName! });
+            sessionCategoryMap.set(lowerName, newId);
+            categoryId = newId;
+          }
+        }
+      }
+
       addItemToContext({
         id: uuidv4(),
         name: item.name,
-        category: item.categoryId,
+        category: categoryId,
         price: item.parsedPrice!,
         itemCode: item.itemCode,
       });
@@ -255,10 +295,10 @@ export default function InventoryPage() {
         </Card>
 
         <Dialog open={isPreviewDialogOpen} onOpenChange={setIsPreviewDialogOpen}>
-          <DialogContent className="max-w-4xl">
+          <DialogContent className="max-w-5xl">
             <DialogHeader>
               <DialogTitle>Import Preview</DialogTitle>
-              <DialogDescription>Review mapped items. Errors must be fixed in CSV or Settings before importing.</DialogDescription>
+              <DialogDescription>Review mapped items. Missing categories will be automatically created.</DialogDescription>
             </DialogHeader>
             <ScrollArea className="h-[400px] mt-4 border rounded-md">
               <Table>
@@ -268,7 +308,7 @@ export default function InventoryPage() {
                     <TableHead>Name</TableHead>
                     <TableHead>Category</TableHead>
                     <TableHead>Price</TableHead>
-                    <TableHead>Issues</TableHead>
+                    <TableHead>Notes & Issues</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -280,15 +320,19 @@ export default function InventoryPage() {
                         </Badge>
                       </TableCell>
                       <TableCell className="font-medium">{item.name || <span className="text-destructive">Missing</span>}</TableCell>
-                      <TableCell>{item.categoryName || <span className="text-destructive italic">{item.categoryId || 'Missing'}</span>}</TableCell>
+                      <TableCell>
+                        <span className={item.isNewCategory ? "text-primary italic font-medium" : ""}>
+                          {item.categoryName}
+                        </span>
+                      </TableCell>
                       <TableCell>{item.parsedPrice !== undefined ? formatCurrency(item.parsedPrice) : <span className="text-destructive">{item.priceRaw}</span>}</TableCell>
-                      <TableCell className="text-xs text-destructive">
-                        {item.validationMessages.length > 0 && (
-                          <div className="flex items-center gap-1">
-                            <AlertCircle className="h-3 w-3" />
-                            {item.validationMessages.join(', ')}
+                      <TableCell className="text-xs">
+                        {item.validationMessages.map((msg, idx) => (
+                          <div key={idx} className={cn("flex items-center gap-1 mt-0.5", msg.type === 'error' ? "text-destructive" : "text-primary")}>
+                            {msg.type === 'error' ? <AlertCircle className="h-3 w-3" /> : <Info className="h-3 w-3" />}
+                            {msg.message}
                           </div>
-                        )}
+                        ))}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -297,7 +341,7 @@ export default function InventoryPage() {
             </ScrollArea>
             <DialogFooter className="mt-6 flex justify-between sm:justify-between items-center">
               <div className="text-sm text-muted-foreground">
-                {itemsToPreview.filter(i => i.isValid).length} of {itemsToPreview.length} items ready.
+                {itemsToPreview.filter(i => i.isValid).length} of {itemsToPreview.length} items ready to import.
               </div>
               <div className="flex gap-2">
                 <Button variant="ghost" onClick={() => setIsPreviewDialogOpen(false)}>Cancel</Button>
