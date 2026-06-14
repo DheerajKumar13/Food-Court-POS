@@ -200,10 +200,19 @@ export default function InventoryPage() {
   };
 
   const handleBulkDelete = () => {
+    const count = selectedItemIds.size;
     selectedItemIds.forEach(id => deleteItemFromContext(id));
     setSelectedItemIds(new Set());
     setIsSelectModeActive(false);
-    toast({ title: "Deleted", description: `${selectedItemIds.size} items removed.` });
+    toast({ 
+      title: "Bulk Delete Successful", 
+      description: `${count} items have been removed from your inventory.` 
+    });
+  };
+
+  const toggleSelectMode = () => {
+    setIsSelectModeActive(!isSelectModeActive);
+    setSelectedItemIds(new Set());
   };
 
   return (
@@ -300,11 +309,11 @@ export default function InventoryPage() {
                   </div>
                   <div className="flex gap-2 w-full sm:w-auto">
                     {isSelectModeActive && selectedItemIds.size > 0 && (
-                      <Button variant="destructive" size="sm" onClick={handleBulkDelete}>
+                      <Button variant="destructive" size="sm" onClick={handleBulkDelete} className="animate-in fade-in slide-in-from-right-2">
                         <Trash2 className="mr-2 h-4 w-4" /> Delete ({selectedItemIds.size})
                       </Button>
                     )}
-                    <Button variant="ghost" size="sm" onClick={() => { setIsSelectModeActive(!isSelectModeActive); setSelectedItemIds(new Set()); }}>
+                    <Button variant={isSelectModeActive ? "secondary" : "ghost"} size="sm" onClick={toggleSelectMode}>
                       {isSelectModeActive ? <XSquare className="mr-2 h-4 w-4" /> : <CheckSquare className="mr-2 h-4 w-4" />}
                       {isSelectModeActive ? "Cancel" : "Select"}
                     </Button>
@@ -321,10 +330,17 @@ export default function InventoryPage() {
                   ) : (
                     <div className="space-y-2">
                       {filteredItems.map(item => (
-                        <div key={item.id} className="flex items-center justify-between p-4 bg-muted/20 rounded-lg hover:bg-muted/30 transition-colors border border-transparent hover:border-primary/10">
+                        <div key={item.id} className={cn(
+                          "flex items-center justify-between p-4 rounded-lg transition-all border",
+                          selectedItemIds.has(item.id) ? "bg-primary/5 border-primary/30" : "bg-muted/20 border-transparent hover:border-primary/10 hover:bg-muted/30"
+                        )}>
                           <div className="flex items-center space-x-4 flex-grow min-w-0">
                             {isSelectModeActive && (
-                              <Checkbox checked={selectedItemIds.has(item.id)} onCheckedChange={(c) => handleItemSelectionChange(item.id, !!c)} />
+                              <Checkbox 
+                                checked={selectedItemIds.has(item.id)} 
+                                onCheckedChange={(c) => handleItemSelectionChange(item.id, !!c)}
+                                className="h-5 w-5"
+                              />
                             )}
                             <div className="h-10 w-10 rounded bg-muted flex-shrink-0 relative overflow-hidden border">
                               {item.imageUrl ? (
@@ -345,14 +361,18 @@ export default function InventoryPage() {
                             </div>
                           </div>
                           <div className="flex items-center space-x-2">
-                            <Button variant="ghost" size="icon" asChild title="Edit Item">
-                              <Link href={`/items/edit/${item.id}`} className="flex items-center justify-center">
-                                <Edit3 className="h-4 w-4 text-primary" />
-                              </Link>
-                            </Button>
-                            <Button variant="ghost" size="icon" onClick={() => deleteItemFromContext(item.id)} title="Delete Item">
-                              <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
+                            {!isSelectModeActive && (
+                              <>
+                                <Button variant="ghost" size="icon" asChild title="Edit Item">
+                                  <Link href={`/items/edit/${item.id}`} className="flex items-center justify-center">
+                                    <Edit3 className="h-4 w-4 text-primary" />
+                                  </Link>
+                                </Button>
+                                <Button variant="ghost" size="icon" onClick={() => deleteItemFromContext(item.id)} title="Delete Item">
+                                  <Trash2 className="h-4 w-4 text-destructive" />
+                                </Button>
+                              </>
+                            )}
                           </div>
                         </div>
                       ))}
