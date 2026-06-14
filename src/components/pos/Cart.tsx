@@ -1,18 +1,19 @@
 
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { usePos } from '@/context/PosContext';
 import { Button } from '@/components/ui/button';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { ShoppingCart, CreditCard, Delete } from 'lucide-react';
 import Link from 'next/link';
 import type { CartItem } from '@/types';
+import { cn } from '@/lib/utils';
 
 const NumpadButton = ({ children, onClick, className, variant = "outline", disabled }: { children: React.ReactNode, onClick: () => void, className?: string, variant?: any, disabled?: boolean }) => (
   <Button
     variant={variant}
-    className={`text-base h-10 w-full rounded-lg shadow-sm hover:shadow-md transition-shadow ${className}`}
+    className={cn("text-base h-10 w-full rounded-lg shadow-sm hover:shadow-md transition-shadow", className)}
     onClick={onClick}
     disabled={disabled}
   >
@@ -34,24 +35,24 @@ export function Cart() {
   const [activeAction, setActiveAction] = useState<'qty' | 'discount'>('qty');
   const [entryStarted, setEntryStarted] = useState<boolean>(false);
   
-  const selectedItem = cart.find(i => i.id === selectedItemId) || null;
+  const selectedItem = useMemo(() => cart.find(i => i.id === selectedItemId) || null, [cart, selectedItemId]);
 
   // Sync numpad with selection
   useEffect(() => {
-    if (selectedItem && activeAction === 'qty') {
+    if (selectedItem && activeAction === 'qty' && !entryStarted) {
       setNumpadInput(selectedItem.quantity.toString());
-      setEntryStarted(false);
     } else if (!selectedItem) {
       setNumpadInput("");
       setEntryStarted(false);
     }
-  }, [selectedItemId, activeAction]);
+  }, [selectedItemId, activeAction, selectedItem, entryStarted]);
 
   // Handle auto-selection of last added item
   const prevCartLength = useRef(cart.length);
   useEffect(() => {
     if (cart.length > prevCartLength.current) {
       setSelectedItemId(cart[cart.length - 1].id);
+      setEntryStarted(false);
     } else if (cart.length === 0) {
       setSelectedItemId(null);
     } else if (selectedItemId && !cart.find(i => i.id === selectedItemId)) {
@@ -79,6 +80,14 @@ export function Cart() {
   const handleClear = useCallback(() => {
     setNumpadInput("");
     setEntryStarted(true);
+    if (selectedItemId) {
+      updateCartItemQuantity(selectedItemId, 0); // Triggers delete or zeroing
+    }
+  }, [selectedItemId, updateCartItemQuantity]);
+
+  const handleActionSwitch = useCallback((action: 'qty' | 'discount') => {
+    setActiveAction(action);
+    setEntryStarted(false);
   }, []);
 
   if (cart.length === 0) {
@@ -99,9 +108,11 @@ export function Cart() {
             <Button
               key={item.id}
               variant={selectedItemId === item.id ? "secondary" : "ghost"}
-              onClick={() => setSelectedItemId(item.id)}
-              className="w-full h-auto justify-start p-2 text-left border border-transparent data-[state=selected]:border-primary/20"
-              data-state={selectedItemId === item.id ? 'selected' : 'idle'}
+              onClick={() => { setSelectedItemId(item.id); setEntryStarted(false); }}
+              className={cn(
+                "w-full h-auto justify-start p-2 text-left border border-transparent",
+                selectedItemId === item.id && "bg-secondary border-primary/20"
+              )}
             >
               <div className="flex items-center space-x-2 w-full">
                 <div className="flex-grow min-w-0">
@@ -116,37 +127,41 @@ export function Cart() {
         <ScrollBar orientation="vertical" />
       </ScrollArea>
 
-      {selectedItem && (
-        <>
-          <div className="p-3 bg-primary/10 rounded-lg mb-3 flex justify-between items-center">
-            <h4 className="font-bold text-primary text-sm truncate max-w-[70%]">{selectedItem.name}</h4>
-            <span className="text-primary font-bold text-sm">{numpadInput || "0"}</span>
-          </div>
+      <div className="flex-shrink-0">
+        {selectedItem && (
+          <>
+            <div className="p-3 bg-primary/10 rounded-lg mb-3 flex justify-between items-center border border-primary/10">
+              <h4 className="font-bold text-primary text-sm truncate max-w-[70%]">{selectedItem.name}</h4>
+              <span className="text-primary font-bold text-sm bg-background px-2 py-0.5 rounded shadow-inner min-w-[2rem] text-center">
+                {numpadInput || "0"}
+              </span>
+            </div>
 
-          <div className="grid grid-cols-4 gap-1 mb-3">
-            {["1", "2", "3"].map(d => <NumpadButton key={d} onClick={() => handleNumpadDigit(d)}>{d}</NumpadButton>)}
-            <NumpadButton onClick={() => setActiveAction('qty')} variant={activeAction === 'qty' ? "default" : "outline"} className={activeAction === 'qty' ? "bg-primary text-primary-foreground" : ""}>Qty</NumpadButton>
-            
-            {["4", "5", "6"].map(d => <NumpadButton key={d} onClick={() => handleNumpadDigit(d)}>{d}</NumpadButton>)}
-            <NumpadButton disabled variant="outline">%</NumpadButton>
-            
-            {["7", "8", "9"].map(d => <NumpadButton key={d} onClick={() => handleNumpadDigit(d)}>{d}</NumpadButton>)}
-            <NumpadButton onClick={() => removeFromCart(selectedItemId)} variant="destructive">DEL</NumpadButton>
-            
-            <NumpadButton disabled variant="outline">+/-</NumpadButton>
-            <NumpadButton onClick={() => handleNumpadDigit("0")}>0</NumpadButton>
-            <NumpadButton disabled variant="outline">.</NumpadButton>
-            <NumpadButton onClick={handleClear} variant="outline" className="text-destructive"><Delete className="h-5 w-5" /></NumpadButton>
-          </div>
-        </>
-      )}
+            <div className="grid grid-cols-4 gap-1 mb-3">
+              {["1", "2", "3"].map(d => <NumpadButton key={d} onClick={() => handleNumpadDigit(d)}>{d}</NumpadButton>)}
+              <NumpadButton onClick={() => handleActionSwitch('qty')} variant={activeAction === 'qty' ? "default" : "outline"} className={activeAction === 'qty' ? "bg-primary text-primary-foreground" : ""}>Qty</NumpadButton>
+              
+              {["4", "5", "6"].map(d => <NumpadButton key={d} onClick={() => handleNumpadDigit(d)}>{d}</NumpadButton>)}
+              <NumpadButton disabled variant="outline">%</NumpadButton>
+              
+              {["7", "8", "9"].map(d => <NumpadButton key={d} onClick={() => handleNumpadDigit(d)}>{d}</NumpadButton>)}
+              <NumpadButton onClick={() => removeFromCart(selectedItemId)} variant="destructive">DEL</NumpadButton>
+              
+              <NumpadButton disabled variant="outline">+/-</NumpadButton>
+              <NumpadButton onClick={() => handleNumpadDigit("0")}>0</NumpadButton>
+              <NumpadButton disabled variant="outline">.</NumpadButton>
+              <NumpadButton onClick={handleClear} variant="outline" className="text-destructive"><Delete className="h-5 w-5" /></NumpadButton>
+            </div>
+          </>
+        )}
 
-      <Button size="lg" className="w-full font-semibold mt-auto" asChild>
-        <Link href="/payment">
-          <CreditCard className="mr-2 h-5 w-5" />
-          Checkout ({getActiveSaleName()})
-        </Link>
-      </Button>
+        <Button size="lg" className="w-full font-semibold" asChild>
+          <Link href="/payment">
+            <CreditCard className="mr-2 h-5 w-5" />
+            Checkout ({getActiveSaleName()})
+          </Link>
+        </Button>
+      </div>
     </div>
   );
 }
