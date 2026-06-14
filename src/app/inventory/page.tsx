@@ -25,6 +25,7 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import Link from 'next/link';
 import type { Item, MappingEntry } from '@/types';
+import { cn } from '@/lib/utils';
 
 interface PreviewItem {
   id: string;
@@ -150,26 +151,21 @@ export default function InventoryPage() {
   const handleConfirmImport = () => {
     const validItems = itemsToPreview.filter(i => i.isValid && i.parsedPrice !== undefined);
     
-    // Track categories created in this session to avoid duplicates
-    const sessionCategoryMap = new Map<string, string>(); // name -> id
+    const sessionCategoryMap = new Map<string, string>();
 
     validItems.forEach(item => {
       let categoryId = item.categoryId;
 
-      // If it's a new category, we need to create it or get the ID from session
       if (item.isNewCategory) {
         const lowerName = item.categoryName!.toLowerCase();
         
-        // Check if we already created it in this batch
         if (sessionCategoryMap.has(lowerName)) {
           categoryId = sessionCategoryMap.get(lowerName)!;
         } else {
-          // Check if it exists in the main categories list (in case it was added since preview)
           const existing = categories.find(c => c.name.toLowerCase() === lowerName);
           if (existing) {
             categoryId = existing.id;
           } else {
-            // Truly new - generate ID and add to system
             const newId = `cat-${uuidv4().substring(0, 8).toUpperCase()}`;
             addCategoryToContext({ id: newId, name: item.categoryName! });
             sessionCategoryMap.set(lowerName, newId);
@@ -224,11 +220,23 @@ export default function InventoryPage() {
           <div className="flex flex-wrap gap-2">
             <Dialog>
               <DialogTrigger asChild><Button><PlusCircle className="mr-2 h-4 w-4" /> Add Item</Button></DialogTrigger>
-              <DialogContent className="max-w-2xl"><ItemForm onSubmitSuccess={() => toast({title: "Created"})} /></DialogContent>
+              <DialogContent className="max-w-2xl">
+                <DialogHeader>
+                  <DialogTitle>Add New Item</DialogTitle>
+                  <DialogDescription>Fill in the product details below to add it to your inventory.</DialogDescription>
+                </DialogHeader>
+                <ItemForm onSubmitSuccess={() => toast({title: "Created"})} />
+              </DialogContent>
             </Dialog>
             <Dialog>
               <DialogTrigger asChild><Button variant="outline"><Tags className="mr-2 h-4 w-4" /> Add Category</Button></DialogTrigger>
-              <DialogContent><CategoryForm onSubmitSuccess={() => toast({title: "Created"})} /></DialogContent>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Add New Category</DialogTitle>
+                  <DialogDescription>Create a new category for organizing your products.</DialogDescription>
+                </DialogHeader>
+                <CategoryForm onSubmitSuccess={() => toast({title: "Created"})} />
+              </DialogContent>
             </Dialog>
             <Button variant="secondary" onClick={handleImportClick}>
               <UploadCloud className="mr-2 h-4 w-4" /> Bulk Import
