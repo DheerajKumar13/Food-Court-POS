@@ -4,8 +4,8 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { usePos } from '@/context/PosContext';
-import { Home, Boxes, BarChart3, ShoppingCart, Settings, ClipboardList } from 'lucide-react';
-import { usePathname } from 'next/navigation';
+import { Home, Boxes, BarChart3, ShoppingCart, Settings, ClipboardList, LogOut } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { CurrentTime } from './CurrentTime';
 
@@ -14,10 +14,16 @@ interface AppHeaderProps {
 }
 
 export function AppHeader({ className }: AppHeaderProps) {
-  const { cart, getActiveSaleName, companyName } = usePos();
+  const { cart, getActiveSaleName, companyName, logout } = usePos();
   const pathname = usePathname();
+  const router = useRouter();
 
   const cartItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+
+  const handleLogout = () => {
+    logout();
+    router.push('/login');
+  };
 
   const navLinks = [
     { href: "/", label: "Home", icon: Home },
@@ -73,6 +79,11 @@ export function AppHeader({ className }: AppHeaderProps) {
             <Link href="/settings" aria-label="Application Settings">
               <Settings className="h-5 w-5 text-primary" />
             </Link>
+          </Button>
+
+          <Button variant="ghost" size="icon" onClick={handleLogout} className="ml-1 text-destructive hover:text-destructive hover:bg-destructive/10">
+            <LogOut className="h-5 w-5" />
+            <span className="sr-only">Logout</span>
           </Button>
         </nav>
       </div>

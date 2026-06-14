@@ -46,6 +46,11 @@ export interface MappingEntry {
 export type CsvMapping = MappingEntry[];
 
 export interface PosContextType {
+  // Auth
+  isAuthenticated: boolean;
+  login: (code: string, pass: string) => boolean;
+  logout: () => void;
+
   items: Item[];
   categories: Category[];
   cart: CartItem[];

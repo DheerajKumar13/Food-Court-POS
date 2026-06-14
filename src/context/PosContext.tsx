@@ -11,6 +11,7 @@ import { sendDailyReport } from '@/ai/flows/send-daily-report';
 const PosContext = createContext<PosContextType | undefined>(undefined);
 
 const STORAGE_KEYS = {
+  AUTH_TOKEN: 'lorvenPosAuthToken',
   COMPANY_NAME: 'lorvenPosCompanyName',
   COMPANY_ADDRESS: 'lorvenPosCompanyAddress',
   COMPANY_PHONE: 'lorvenPosCompanyPhone',
@@ -42,7 +43,11 @@ const DEFAULTS = {
 export const PosProvider = ({ children }: { children: ReactNode }) => {
   const { toast } = useToast();
   
-  // State initialization
+  // Auth State
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [isAuthLoading, setIsAuthLoading] = useState<boolean>(true);
+
+  // Other State initialization
   const [items, setItems] = useState<Item[]>(MOCK_ITEMS);
   const [categories, setCategories] = useState<Category[]>(MOCK_CATEGORIES);
   const [salesHistory, setSalesHistory] = useState<Sale[]>(MOCK_INITIAL_SALES_HISTORY);
@@ -84,6 +89,10 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     const load = (key: string) => typeof window !== 'undefined' ? localStorage.getItem(key) : null;
     
     try {
+      const storedAuth = load(STORAGE_KEYS.AUTH_TOKEN);
+      if (storedAuth === 'lorven-authenticated') setIsAuthenticated(true);
+      setIsAuthLoading(false);
+
       const storedName = load(STORAGE_KEYS.COMPANY_NAME);
       if (storedName) setCompanyNameState(storedName);
       
@@ -121,6 +130,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
       if (storedCsvMapping) setCsvMappingState(JSON.parse(storedCsvMapping));
     } catch (e) {
       console.warn("Failed to load settings from storage", e);
+      setIsAuthLoading(false);
     }
   }, []);
 
@@ -201,6 +211,22 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   }, [activeSaleId, pendingSales]);
 
   // Handlers
+  const login = useCallback((code: string, pass: string) => {
+    if (code === 'Lorven' && pass === 'Lorven') {
+      setIsAuthenticated(true);
+      localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, 'lorven-authenticated');
+      toast({ title: "Login Successful", description: "Welcome back to LorvenPOS!" });
+      return true;
+    }
+    return false;
+  }, [toast]);
+
+  const logout = useCallback(() => {
+    setIsAuthenticated(false);
+    localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
+    toast({ title: "Logged Out" });
+  }, [toast]);
+
   const setCompanyName = useCallback((name: string) => {
     const val = name.trim() || DEFAULTS.COMPANY_NAME;
     setCompanyNameState(val);
@@ -395,6 +421,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const getItemById = useCallback((id: string) => items.find(i => i.id === id), [items]);
 
   const contextValue = useMemo(() => ({
+    isAuthenticated, login, logout,
     items, categories, cart, salesHistory, historicalSalesDataString,
     addItemToContext, editItemInContext, deleteItemFromContext, addCategoryToContext, deleteCategory,
     addToCart, removeFromCart, updateCartItemQuantity, clearCart, completeSale,
@@ -406,6 +433,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     isTokenSystemEnabled, setIsTokenSystemEnabled,
     csvMapping, setCsvMapping,
   }), [
+    isAuthenticated, login, logout,
     items, categories, cart, salesHistory, historicalSalesDataString,
     addItemToContext, editItemInContext, deleteItemFromContext, addCategoryToContext, deleteCategory,
     addToCart, removeFromCart, updateCartItemQuantity, clearCart, completeSale,
@@ -417,6 +445,14 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     isTokenSystemEnabled, setIsTokenSystemEnabled,
     csvMapping, setCsvMapping,
   ]);
+
+  if (isAuthLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-background">
+        <p className="animate-pulse text-primary font-bold">Initializing LorvenPOS...</p>
+      </div>
+    );
+  }
 
   return (
     <PosContext.Provider value={contextValue}>
