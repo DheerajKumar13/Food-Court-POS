@@ -1,3 +1,4 @@
+
 "use client";
 
 import type { Item, Category, CartItem, Sale, PosContextType, PendingSale, ThemeSetting, CsvMapping, MappingEntry } from '@/types';
@@ -49,8 +50,11 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [isAuthLoading, setIsAuthLoading] = useState<boolean>(true);
   const [isDataLoaded, setIsDataLoaded] = useState<boolean>(false);
+  
+  // Ref to prevent premature saving of mock data over real data
+  const isInitialLoadPerformed = useRef(false);
 
-  // Core Data State - Initialize with mock data as fallback, but we'll override in useEffect
+  // Core Data State
   const [items, setItems] = useState<Item[]>(MOCK_ITEMS);
   const [categories, setCategories] = useState<Category[]>(MOCK_CATEGORIES);
   const [salesHistory, setSalesHistory] = useState<Sale[]>(MOCK_INITIAL_SALES_HISTORY);
@@ -140,33 +144,36 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
       setPendingSales([{ id: initialSaleId, name: "Order 100", items: [], createdAt: new Date().toISOString() }]);
       setActiveSaleId(initialSaleId);
       
+      // Mark initialization as finished
+      isInitialLoadPerformed.current = true;
       setIsDataLoaded(true);
       setIsAuthLoading(false);
     } catch (e) {
       console.warn("Failed to load settings from storage", e);
+      isInitialLoadPerformed.current = true; 
       setIsAuthLoading(false);
       setIsDataLoaded(true);
     }
   }, []);
 
-  // Save Core Data to LocalStorage when changed - only after initial load
+  // Save Core Data to LocalStorage only AFTER initial load is done
   useEffect(() => {
-    if (isDataLoaded) {
+    if (isInitialLoadPerformed.current) {
       localStorage.setItem(STORAGE_KEYS.ITEMS, JSON.stringify(items));
     }
-  }, [items, isDataLoaded]);
+  }, [items]);
 
   useEffect(() => {
-    if (isDataLoaded) {
+    if (isInitialLoadPerformed.current) {
       localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(categories));
     }
-  }, [categories, isDataLoaded]);
+  }, [categories]);
 
   useEffect(() => {
-    if (isDataLoaded) {
+    if (isInitialLoadPerformed.current) {
       localStorage.setItem(STORAGE_KEYS.SALES_HISTORY, JSON.stringify(salesHistory));
     }
-  }, [salesHistory, isDataLoaded]);
+  }, [salesHistory]);
 
   // Theme Management
   useEffect(() => {
@@ -187,7 +194,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
   // Daily Report Trigger Logic (IST)
   useEffect(() => {
-    if (!isDailyReportEnabled || !isDataLoaded) return;
+    if (!isDailyReportEnabled || !isInitialLoadPerformed.current) return;
 
     const checkReportTime = () => {
       const now = new Date();
@@ -225,7 +232,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
               lastReportTriggeredRef.current = istDate;
             }
           }).catch(err => {
-            console.error("Failed to send daily report:", err);
+            console.error("Scheduled report failed:", err);
           });
         }
       }
@@ -233,7 +240,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
     const intervalId = setInterval(checkReportTime, 30000); 
     return () => clearInterval(intervalId);
-  }, [isDailyReportEnabled, dailyReportTime, salesHistory, reportEmails, companyName, toast, isDataLoaded]);
+  }, [isDailyReportEnabled, dailyReportTime, salesHistory, reportEmails, companyName, toast]);
 
   // Derived active cart
   const cart = useMemo(() => {

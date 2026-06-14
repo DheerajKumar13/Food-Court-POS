@@ -27,7 +27,15 @@ const SendDailyReportOutputSchema = z.object({
 export type SendDailyReportOutput = z.infer<typeof SendDailyReportOutputSchema>;
 
 export async function sendDailyReport(input: SendDailyReportInput): Promise<SendDailyReportOutput> {
-  return sendDailyReportFlow(input);
+  try {
+    return await sendDailyReportFlow(input);
+  } catch (err: any) {
+    console.error('Server Action sendDailyReport failed:', err);
+    return {
+      success: false,
+      message: `Critical server action failure: ${err.message}`,
+    };
+  }
 }
 
 const sendDailyReportFlow = ai.defineFlow(
@@ -37,11 +45,9 @@ const sendDailyReportFlow = ai.defineFlow(
     outputSchema: SendDailyReportOutputSchema,
   },
   async input => {
-    // Initialize Resend inside the flow to ensure fresh environment variable access
     const apiKey = process.env.RESEND_API_KEY;
     const resend = apiKey ? new Resend(apiKey) : null;
 
-    // Current timestamp in IST for the report subject/body
     const timestamp = new Date().toLocaleString('en-IN', { 
       timeZone: 'Asia/Kolkata',
       dateStyle: 'medium',
@@ -50,15 +56,6 @@ const sendDailyReportFlow = ai.defineFlow(
     
     if (!resend) {
       console.warn('RESEND_API_KEY is missing. Falling back to simulation.');
-      // Log simulation to server console
-      console.log(`--- [DAILY SALES REPORT SIMULATION] ---`);
-      console.log(`Triggered At (IST): ${timestamp}`);
-      console.log(`Company: ${input.companyName}`);
-      console.log(`Recipients: ${input.emails.join(', ')}`);
-      console.log(`Daily Total Revenue: ₹${input.totalRevenue.toFixed(2)}`);
-      console.log(`Number of Sales: ${input.salesCount}`);
-      console.log(`----------------------------------------`);
-      
       return {
         success: true,
         message: `Report simulated for ${input.companyName}. Add RESEND_API_KEY to your .env for real emails.`,
@@ -106,7 +103,6 @@ const sendDailyReportFlow = ai.defineFlow(
       };
     } catch (err: any) {
       console.error('Failed to send email via Resend:', err);
-      // Provide more helpful context if it's a common Resend error
       const isUnverifiedError = err.message?.toLowerCase().includes('unverified') || err.message?.toLowerCase().includes('restriction');
       const extraInfo = isUnverifiedError ? " Note: If using 'onboarding@resend.dev', you can only send to your own registered Resend email." : "";
       
