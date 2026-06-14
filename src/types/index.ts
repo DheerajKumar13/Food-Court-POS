@@ -4,11 +4,11 @@ import type { LucideIcon } from 'lucide-react';
 export interface Item {
   id: string;
   name: string;
-  description?: string; // Made optional
+  description?: string;
   category: string; // Category ID
   price: number;
   imageUrl?: string;
-  itemCode?: string; // For Source Code Pro font
+  itemCode?: string;
 }
 
 export interface Category {
@@ -22,7 +22,7 @@ export interface CartItem extends Item {
 }
 
 export interface Sale {
-  id: string; // This will now typically be the ID of the PendingSale that was completed
+  id: string;
   items: CartItem[];
   totalAmount: number;
   date: string; // ISO string date
@@ -37,10 +37,17 @@ export interface PendingSale {
 
 export type ThemeSetting = 'light' | 'dark' | 'system';
 
+export interface CsvMapping {
+  name: string;
+  category: string;
+  price: string;
+  itemCode: string;
+}
+
 export interface PosContextType {
   items: Item[];
   categories: Category[];
-  cart: CartItem[]; // Represents items of the *active* pending sale
+  cart: CartItem[];
   salesHistory: Sale[];
   historicalSalesDataString: string;
   addItemToContext: (item: Item) => void;
@@ -51,24 +58,22 @@ export interface PosContextType {
   addToCart: (item: Item, quantity: number) => void;
   removeFromCart: (itemId: string) => void;
   updateCartItemQuantity: (itemId: string, quantity: number) => void;
-  clearCart: () => void; // Clears the *active* pending sale's items
-  completeSale: () => string | null; // Completes the *active* pending sale
+  clearCart: () => void;
+  completeSale: () => string | null;
   selectedCategory: string | null;
   setSelectedCategory: (categoryId: string | null) => void;
   hasActiveCategorySelection: boolean;
   formatCurrency: (amount: number) => string;
   getItemById: (itemId: string) => Item | undefined;
 
-  // New properties for multi-sale management
   pendingSales: PendingSale[];
   activeSaleId: string | null;
-  startNewSale: () => string; // Returns ID of the new sale
+  startNewSale: () => string;
   switchToSale: (saleId: string) => void;
   deletePendingSale: (saleId: string) => void;
   renamePendingSale: (saleId: string, newName: string) => void;
   getActiveSaleName: () => string;
 
-  // Company Info Settings
   companyName: string;
   setCompanyName: (name: string) => void;
   companyAddress: string;
@@ -80,21 +85,21 @@ export interface PosContextType {
   dailyReportTime: string;
   setDailyReportTime: (time: string) => void;
 
-  // Theme Setting
   theme: ThemeSetting;
   setTheme: (theme: ThemeSetting) => void;
 
-  // Tax Settings
   isTaxEnabled: boolean;
   setIsTaxEnabled: (enabled: boolean) => void;
-  taxRate: number; // Stored as a decimal, e.g., 0.08 for 8%
+  taxRate: number;
   setTaxRate: (rate: number) => void;
   
-  // UPI Setting
   upiId: string;
   setUpiId: (id: string) => void;
 
-  // Token System Setting
   isTokenSystemEnabled: boolean;
   setIsTokenSystemEnabled: (enabled: boolean) => void;
+
+  // CSV Mapping Settings
+  csvMapping: CsvMapping;
+  setCsvMapping: (mapping: CsvMapping) => void;
 }

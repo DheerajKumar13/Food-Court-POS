@@ -8,14 +8,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
-import { Save, Settings, Building, Palette, Receipt, ReceiptText, SlidersHorizontal, Mail, Clock } from 'lucide-react';
+import { Save, Settings, Building, Palette, ReceiptText, SlidersHorizontal, Mail, Clock, FileSpreadsheet } from 'lucide-react';
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
-import type { ThemeSetting } from '@/types';
+import type { ThemeSetting, CsvMapping } from '@/types';
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from '@/components/ui/textarea';
 
-type SettingSection = "companyName" | "appearance" | "billing" | "generalPosSettings";
+type SettingSection = "companyName" | "appearance" | "billing" | "generalPosSettings" | "csvMapping";
 
 export default function SettingsPage() {
   const { 
@@ -28,7 +28,8 @@ export default function SettingsPage() {
     isTaxEnabled, setIsTaxEnabled,
     taxRate, setTaxRate,
     upiId, setUpiId,
-    isTokenSystemEnabled, setIsTokenSystemEnabled
+    isTokenSystemEnabled, setIsTokenSystemEnabled,
+    csvMapping, setCsvMapping
   } = usePos();
   const { toast } = useToast();
 
@@ -40,6 +41,7 @@ export default function SettingsPage() {
   
   const [currentTaxRatePercentage, setCurrentTaxRatePercentage] = useState<string>("");
   const [currentUpiId, setCurrentUpiId] = useState(upiId);
+  const [currentCsvMapping, setCurrentCsvMapping] = useState<CsvMapping>(csvMapping);
 
   useEffect(() => {
     setCurrentCompanyName(companyName);
@@ -47,7 +49,8 @@ export default function SettingsPage() {
     setCurrentReportEmails(reportEmails);
     setCurrentDailyReportTime(dailyReportTime);
     setCurrentUpiId(upiId);
-  }, [companyName, companyAddress, reportEmails, dailyReportTime, upiId]);
+    setCurrentCsvMapping(csvMapping);
+  }, [companyName, companyAddress, reportEmails, dailyReportTime, upiId, csvMapping]);
 
   useEffect(() => {
     setCurrentTaxRatePercentage((taxRate * 100).toFixed(2));
@@ -58,7 +61,7 @@ export default function SettingsPage() {
     setCompanyAddress(currentCompanyAddress);
     setReportEmails(currentReportEmails);
     setDailyReportTime(currentDailyReportTime);
-    toast({ title: "Company Info Saved", description: "Your details and reporting settings have been updated." });
+    toast({ title: "Company Info Saved" });
   };
 
   const handleSaveAppearanceSettings = () => {
@@ -79,11 +82,17 @@ export default function SettingsPage() {
     toast({ title: "General Settings Saved" });
   };
 
+  const handleSaveCsvMapping = () => {
+    setCsvMapping(currentCsvMapping);
+    toast({ title: "CSV Mapping Saved" });
+  };
+
   const settingSections: { id: SettingSection; label: string; icon: React.ElementType }[] = [
     { id: "companyName", label: "Company Info", icon: Building },
     { id: "appearance", label: "Appearance", icon: Palette },
     { id: "billing", label: "Billing & Tax", icon: ReceiptText },
     { id: "generalPosSettings", label: "General POS Settings", icon: SlidersHorizontal },
+    { id: "csvMapping", label: "CSV Mapping", icon: FileSpreadsheet },
   ];
 
   return (
@@ -125,123 +134,58 @@ export default function SettingsPage() {
                     <Building className="mr-2 h-6 w-6" />
                     Company Information
                   </CardTitle>
-                  <CardDescription>
-                    Manage your company details and automated reporting.
-                  </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6 pt-6">
                   <div className="space-y-2">
-                    <Label htmlFor="company-name-input" className="text-base">Company Name</Label>
-                    <Input
-                      id="company-name-input"
-                      value={currentCompanyName}
-                      onChange={(e) => setCurrentCompanyName(e.target.value)}
-                      placeholder="Your Company LLC"
-                    />
+                    <Label htmlFor="company-name-input">Company Name</Label>
+                    <Input id="company-name-input" value={currentCompanyName} onChange={(e) => setCurrentCompanyName(e.target.value)} />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="company-address-input" className="text-base">Company Address</Label>
-                    <Textarea
-                      id="company-address-input"
-                      value={currentCompanyAddress}
-                      onChange={(e) => setCurrentCompanyAddress(e.target.value)}
-                      placeholder="123 Main Street..."
-                      rows={2}
-                    />
+                    <Label htmlFor="company-address-input">Company Address</Label>
+                    <Textarea id="company-address-input" value={currentCompanyAddress} onChange={(e) => setCurrentCompanyAddress(e.target.value)} rows={2} />
                   </div>
-                  
                   <div className="border-t pt-6 space-y-6">
                     <div className="flex items-center justify-between">
-                      <div className="space-y-0.5">
-                        <Label className="text-base">Daily Sales Email Report</Label>
-                        <p className="text-sm text-muted-foreground">Automatically send sales summaries to specified emails.</p>
-                      </div>
-                      <Switch
-                        checked={isDailyReportEnabled}
-                        onCheckedChange={setIsDailyReportEnabled}
-                      />
+                      <Label className="text-base">Daily Sales Email Report</Label>
+                      <Switch checked={isDailyReportEnabled} onCheckedChange={setIsDailyReportEnabled} />
                     </div>
-
                     <div className="space-y-2">
-                      <Label htmlFor="report-emails-input" className="text-base flex items-center">
-                        <Mail className="mr-2 h-4 w-4" /> Report Email Addresses
-                      </Label>
-                      <Input
-                        id="report-emails-input"
-                        value={currentReportEmails}
-                        onChange={(e) => setCurrentReportEmails(e.target.value)}
-                        placeholder="email1@example.com, email2@example.com"
-                      />
-                      <p className="text-xs text-muted-foreground">Use commas to separate multiple email addresses.</p>
+                      <Label htmlFor="report-emails-input" className="flex items-center"><Mail className="mr-2 h-4 w-4" /> Report Emails</Label>
+                      <Input id="report-emails-input" value={currentReportEmails} onChange={(e) => setCurrentReportEmails(e.target.value)} placeholder="email1@example.com, email2@example.com" />
                     </div>
-
                     <div className="space-y-2 w-48">
-                      <Label htmlFor="report-time-input" className="text-base flex items-center">
-                        <Clock className="mr-2 h-4 w-4" /> Trigger Time
-                      </Label>
-                      <Input
-                        id="report-time-input"
-                        type="time"
-                        value={currentDailyReportTime}
-                        onChange={(e) => setCurrentDailyReportTime(e.target.value)}
-                      />
-                      <p className="text-xs text-muted-foreground">Time when report will be sent daily.</p>
+                      <Label htmlFor="report-time-input" className="flex items-center"><Clock className="mr-2 h-4 w-4" /> Trigger Time</Label>
+                      <Input id="report-time-input" type="time" value={currentDailyReportTime} onChange={(e) => setCurrentDailyReportTime(e.target.value)} />
                     </div>
                   </div>
                 </CardContent>
-                <CardFooter>
-                  <Button onClick={handleSaveCompanyInfo} size="lg" className="w-full md:w-auto ml-auto">
-                    <Save className="mr-2 h-5 w-5" /> Save Changes
-                  </Button>
-                </CardFooter>
+                <CardFooter><Button onClick={handleSaveCompanyInfo} className="ml-auto"><Save className="mr-2 h-4 w-4" /> Save</Button></CardFooter>
               </Card>
             )}
 
             {activeSection === "appearance" && (
               <Card className="w-full shadow-xl">
-                <CardHeader>
-                  <CardTitle className="text-2xl font-headline text-primary flex items-center">
-                    <Palette className="mr-2 h-6 w-6" /> Appearance
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-6 pt-6">
-                  <div className="space-y-2">
-                    <Label className="text-base">Theme Mode</Label>
-                    <RadioGroup value={theme} onValueChange={(v) => setTheme(v as ThemeSetting)} className="mt-2 space-y-2">
-                      <div className="flex items-center space-x-2">
-                        <RadioGroupItem value="light" id="theme-light" />
-                        <Label htmlFor="theme-light" className="font-normal">Light</Label>
+                <CardHeader><CardTitle className="flex items-center"><Palette className="mr-2 h-6 w-6" /> Appearance</CardTitle></CardHeader>
+                <CardContent>
+                  <RadioGroup value={theme} onValueChange={(v) => setTheme(v as ThemeSetting)} className="space-y-2">
+                    {['light', 'dark', 'system'].map(t => (
+                      <div key={t} className="flex items-center space-x-2">
+                        <RadioGroupItem value={t} id={`theme-${t}`} /><Label htmlFor={`theme-${t}`} className="capitalize">{t}</Label>
                       </div>
-                      <div className="flex items-center space-x-2">
-                        <RadioGroupItem value="dark" id="theme-dark" />
-                        <Label htmlFor="theme-dark" className="font-normal">Dark</Label>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <RadioGroupItem value="system" id="theme-system" />
-                        <Label htmlFor="theme-system" className="font-normal">System</Label>
-                      </div>
-                    </RadioGroup>
-                  </div>
+                    ))}
+                  </RadioGroup>
                 </CardContent>
-                <CardFooter>
-                  <Button onClick={handleSaveAppearanceSettings} size="lg" className="w-full md:w-auto ml-auto">
-                    <Save className="mr-2 h-5 w-5" /> Save Appearance
-                  </Button>
-                </CardFooter>
+                <CardFooter><Button onClick={handleSaveAppearanceSettings} className="ml-auto"><Save className="mr-2 h-4 w-4" /> Save</Button></CardFooter>
               </Card>
             )}
 
             {activeSection === "billing" && (
               <Card className="w-full shadow-xl">
-                <CardHeader>
-                  <CardTitle className="text-2xl font-headline text-primary flex items-center">
-                     <ReceiptText className="mr-2 h-6 w-6" /> Billing & Payments
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-6 pt-6">
+                <CardHeader><CardTitle className="flex items-center"><ReceiptText className="mr-2 h-6 w-6" /> Billing & Tax</CardTitle></CardHeader>
+                <CardContent className="space-y-6">
                   <div className="flex items-center space-x-2">
                     <Switch id="tax-enable-switch" checked={isTaxEnabled} onCheckedChange={setIsTaxEnabled} />
-                    <Label htmlFor="tax-enable-switch" className="text-base">Enable Tax</Label>
+                    <Label htmlFor="tax-enable-switch">Enable Tax</Label>
                   </div>
                   {isTaxEnabled && (
                     <div className="space-y-2 pl-8">
@@ -254,32 +198,50 @@ export default function SettingsPage() {
                     <Input id="upi-id-input" value={currentUpiId} onChange={(e) => setCurrentUpiId(e.target.value)} placeholder="your-id@bank" />
                   </div>
                 </CardContent>
-                <CardFooter>
-                  <Button onClick={handleSaveBillingSettings} size="lg" className="w-full md:w-auto ml-auto">
-                    <Save className="mr-2 h-5 w-5" /> Save Billing
-                  </Button>
-                </CardFooter>
+                <CardFooter><Button onClick={handleSaveBillingSettings} className="ml-auto"><Save className="mr-2 h-4 w-4" /> Save</Button></CardFooter>
               </Card>
             )}
 
             {activeSection === "generalPosSettings" && (
               <Card className="w-full shadow-xl">
-                <CardHeader>
-                  <CardTitle className="text-2xl font-headline text-primary flex items-center">
-                    <SlidersHorizontal className="mr-2 h-6 w-6" /> General POS
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-6 pt-6">
+                <CardHeader><CardTitle className="flex items-center"><SlidersHorizontal className="mr-2 h-6 w-6" /> General POS</CardTitle></CardHeader>
+                <CardContent>
                   <div className="flex items-center space-x-2">
                     <Switch id="token-system-enable-switch" checked={isTokenSystemEnabled} onCheckedChange={setIsTokenSystemEnabled} />
-                    <Label htmlFor="token-system-enable-switch" className="text-base">Enable Token System</Label>
+                    <Label htmlFor="token-system-enable-switch">Enable Token System</Label>
                   </div>
                 </CardContent>
-                <CardFooter>
-                  <Button onClick={handleSaveGeneralPosSettings} size="lg" className="w-full md:w-auto ml-auto">
-                    <Save className="mr-2 h-5 w-5" /> Save General
-                  </Button>
-                </CardFooter>
+                <CardFooter><Button onClick={handleSaveGeneralPosSettings} className="ml-auto"><Save className="mr-2 h-4 w-4" /> Save</Button></CardFooter>
+              </Card>
+            )}
+
+            {activeSection === "csvMapping" && (
+              <Card className="w-full shadow-xl">
+                <CardHeader>
+                  <CardTitle className="flex items-center"><FileSpreadsheet className="mr-2 h-6 w-6" /> CSV Mapping</CardTitle>
+                  <CardDescription>Define the column headers used in your bulk import CSV files.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>Item Name Column</Label>
+                      <Input value={currentCsvMapping.name} onChange={(e) => setCurrentCsvMapping({...currentCsvMapping, name: e.target.value})} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Category Column (ID/Name)</Label>
+                      <Input value={currentCsvMapping.category} onChange={(e) => setCurrentCsvMapping({...currentCsvMapping, category: e.target.value})} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Price Column</Label>
+                      <Input value={currentCsvMapping.price} onChange={(e) => setCurrentCsvMapping({...currentCsvMapping, price: e.target.value})} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Item Code Column</Label>
+                      <Input value={currentCsvMapping.itemCode} onChange={(e) => setCurrentCsvMapping({...currentCsvMapping, itemCode: e.target.value})} />
+                    </div>
+                  </div>
+                </CardContent>
+                <CardFooter><Button onClick={handleSaveCsvMapping} className="ml-auto"><Save className="mr-2 h-4 w-4" /> Save Mapping</Button></CardFooter>
               </Card>
             )}
           </div>

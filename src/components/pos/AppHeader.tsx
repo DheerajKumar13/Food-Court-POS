@@ -4,9 +4,8 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { usePos } from '@/context/PosContext';
-import { Home, PackagePlus, Edit3, BarChart3, ShoppingCart, Tags, Settings } from 'lucide-react';
+import { Home, Boxes, BarChart3, ShoppingCart, Settings } from 'lucide-react';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 
 interface AppHeaderProps {
@@ -21,9 +20,7 @@ export function AppHeader({ className }: AppHeaderProps) {
 
   const navLinks = [
     { href: "/", label: "Home", icon: Home },
-    { href: "/items/new", label: "Create Item", icon: PackagePlus },
-    { href: "/categories/new", label: "Create Category", icon: Tags },
-    { href: "/items/edit", label: "Edit Item", icon: Edit3 },
+    { href: "/inventory", label: "Inventory", icon: Boxes },
     { href: "/reports/sales", label: "Sale Report", icon: BarChart3 },
   ];
 
@@ -43,7 +40,6 @@ export function AppHeader({ className }: AppHeaderProps) {
              </Button>
             )
           )}
-          {/* Mobile-friendly nav links using icons only */}
           {navLinks.map(link => (
              <Button key={`${link.href}-mobile`} variant={pathname === link.href ? "default" : "ghost"} size="icon" asChild className="sm:hidden">
                <Link href={link.href} aria-label={link.label}>
@@ -65,7 +61,6 @@ export function AppHeader({ className }: AppHeaderProps) {
               </Link>
             </Button>
           )}
-          {/* Dedicated Settings Icon Button */}
           <Button variant="ghost" size="icon" asChild className="ml-1">
             <Link href="/settings" aria-label="Application Settings">
               <Settings className="h-5 w-5 text-primary" />

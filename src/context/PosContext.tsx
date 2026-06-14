@@ -1,7 +1,7 @@
 
 "use client";
 
-import type { Item, Category, CartItem, Sale, PosContextType, PendingSale, ThemeSetting } from '@/types';
+import type { Item, Category, CartItem, Sale, PosContextType, PendingSale, ThemeSetting, CsvMapping } from '@/types';
 import { MOCK_CATEGORIES, MOCK_ITEMS, MOCK_INITIAL_SALES_HISTORY } from '@/lib/mock-data';
 import React, { createContext, useContext, useState, ReactNode, useCallback, useMemo, useEffect, useRef } from 'react';
 import { useToast } from "@/hooks/use-toast";
@@ -20,12 +20,19 @@ const IS_TAX_ENABLED_STORAGE_KEY = 'lorvenPosIsTaxEnabled';
 const TAX_RATE_STORAGE_KEY = 'lorvenPosTaxRate';
 const UPI_ID_STORAGE_KEY = 'lorvenPosUpiId';
 const IS_TOKEN_SYSTEM_ENABLED_STORAGE_KEY = 'lorvenPosIsTokenSystemEnabled';
+const CSV_MAPPING_STORAGE_KEY = 'lorvenPosCsvMapping';
 
 const DEFAULT_COMPANY_NAME = 'LorvenPOS';
 const DEFAULT_COMPANY_ADDRESS = '123 Tech Lane, Innovation City, 45678';
-const DEFAULT_TAX_RATE = 0.08; // 8%
+const DEFAULT_TAX_RATE = 0.08;
 const DEFAULT_UPI_ID = 'your-upi-id@example';
-const DEFAULT_REPORT_TIME = '20:00'; // 8 PM
+const DEFAULT_REPORT_TIME = '20:00';
+const DEFAULT_CSV_MAPPING: CsvMapping = {
+  name: 'name',
+  category: 'category_id',
+  price: 'price',
+  itemCode: 'item_code'
+};
 
 export const PosProvider = ({ children }: { children: ReactNode }) => {
   const [items, setItems] = useState<Item[]>(MOCK_ITEMS);
@@ -46,10 +53,10 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const [taxRate, setTaxRateState] = useState<number>(DEFAULT_TAX_RATE);
   const [upiId, setUpiIdState] = useState<string>(DEFAULT_UPI_ID);
   const [isTokenSystemEnabled, setIsTokenSystemEnabledState] = useState<boolean>(false);
+  const [csvMapping, setCsvMappingState] = useState<CsvMapping>(DEFAULT_CSV_MAPPING);
 
   const lastReportTriggeredRef = useRef<string | null>(null);
 
-  // Load from LocalStorage
   useEffect(() => {
     const storedCompanyName = localStorage.getItem(COMPANY_NAME_STORAGE_KEY);
     if (storedCompanyName) setCompanyNameState(storedCompanyName);
@@ -80,15 +87,15 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
     const storedIsTokenSystemEnabled = localStorage.getItem(IS_TOKEN_SYSTEM_ENABLED_STORAGE_KEY);
     if (storedIsTokenSystemEnabled !== null) setIsTokenSystemEnabledState(JSON.parse(storedIsTokenSystemEnabled));
+
+    const storedCsvMapping = localStorage.getItem(CSV_MAPPING_STORAGE_KEY);
+    if (storedCsvMapping) setCsvMappingState(JSON.parse(storedCsvMapping));
   }, []);
 
-  // Background trigger for daily report following IST
   useEffect(() => {
     const interval = setInterval(async () => {
       if (!isDailyReportEnabled || !reportEmails || !dailyReportTime) return;
-
       const now = new Date();
-      // Enforce IST for trigger check
       const currentFormattedTime = now.toLocaleTimeString('en-GB', { 
         timeZone: 'Asia/Kolkata', 
         hour12: false, 
@@ -96,17 +103,13 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         minute: '2-digit' 
       });
       const todayKey = now.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' });
-
       if (currentFormattedTime === dailyReportTime && lastReportTriggeredRef.current !== todayKey) {
         lastReportTriggeredRef.current = todayKey;
-        
         const todaySales = salesHistory.filter(sale => {
           const saleDate = new Date(sale.date);
           return saleDate.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' }) === todayKey;
         });
-
         const totalDailyRevenue = todaySales.reduce((sum, s) => sum + s.totalAmount, 0);
-
         try {
           await sendDailyReport({
             emails: reportEmails.split(',').map(e => e.trim()),
@@ -119,8 +122,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
           console.error("Failed to send daily report:", error);
         }
       }
-    }, 60000); // Check every minute
-
+    }, 60000);
     return () => clearInterval(interval);
   }, [isDailyReportEnabled, reportEmails, dailyReportTime, salesHistory, companyName, toast]);
 
@@ -196,6 +198,11 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const setIsTokenSystemEnabled = useCallback((enabled: boolean) => {
     setIsTokenSystemEnabledState(enabled);
     localStorage.setItem(IS_TOKEN_SYSTEM_ENABLED_STORAGE_KEY, JSON.stringify(enabled));
+  }, []);
+
+  const setCsvMapping = useCallback((mapping: CsvMapping) => {
+    setCsvMappingState(mapping);
+    localStorage.setItem(CSV_MAPPING_STORAGE_KEY, JSON.stringify(mapping));
   }, []);
 
   const saleNameCounterRef = useRef(101); 
@@ -349,6 +356,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         reportEmails, setReportEmails, isDailyReportEnabled, setIsDailyReportEnabled, dailyReportTime, setDailyReportTime,
         theme, setTheme, isTaxEnabled, setIsTaxEnabled, taxRate, setTaxRate, upiId, setUpiId,
         isTokenSystemEnabled, setIsTokenSystemEnabled,
+        csvMapping, setCsvMapping,
       }}
     >
       {children}
