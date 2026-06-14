@@ -12,9 +12,6 @@ import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 import { Resend } from 'resend';
 
-// Initialize Resend safely. In production, RESEND_API_KEY must be set.
-const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
-
 const SendDailyReportInputSchema = z.object({
   emails: z.array(z.string().email()).describe('The list of email addresses to send the report to.'),
   totalRevenue: z.number().describe('The total revenue for the day.'),
@@ -40,6 +37,10 @@ const sendDailyReportFlow = ai.defineFlow(
     outputSchema: SendDailyReportOutputSchema,
   },
   async input => {
+    // Initialize Resend inside the flow to ensure fresh environment variable access
+    const apiKey = process.env.RESEND_API_KEY;
+    const resend = apiKey ? new Resend(apiKey) : null;
+
     // Current timestamp in IST for the report subject/body
     const timestamp = new Date().toLocaleString('en-IN', { 
       timeZone: 'Asia/Kolkata',
@@ -101,13 +102,17 @@ const sendDailyReportFlow = ai.defineFlow(
 
       return {
         success: true,
-        message: `Daily report for ${input.companyName} successfully sent to ${input.emails.length} recipients. ID: ${data?.id}`,
+        message: `Daily report for ${input.companyName} successfully sent. ID: ${data?.id}`,
       };
     } catch (err: any) {
       console.error('Failed to send email via Resend:', err);
+      // Provide more helpful context if it's a common Resend error
+      const isUnverifiedError = err.message?.toLowerCase().includes('unverified') || err.message?.toLowerCase().includes('restriction');
+      const extraInfo = isUnverifiedError ? " Note: If using 'onboarding@resend.dev', you can only send to your own registered Resend email." : "";
+      
       return {
         success: false,
-        message: `Failed to send real email: ${err.message}`,
+        message: `Failed to send real email: ${err.message}.${extraInfo}`,
       };
     }
   }
