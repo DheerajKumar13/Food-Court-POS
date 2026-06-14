@@ -48,14 +48,14 @@ export function ItemDisplay() {
 
   return (
     <ScrollArea className="h-full p-1">
-      <div className="space-y-3 p-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-4">
         {filteredItems.map((item) => (
           <div 
             key={item.id} 
-            className="flex items-center justify-between p-4 bg-card rounded-lg shadow-sm hover:shadow-md transition-shadow group"
+            className="flex flex-col p-3 bg-card rounded-lg shadow-sm hover:shadow-md transition-shadow group border border-transparent hover:border-primary/20"
           >
-            <div className="flex items-center space-x-4 flex-grow min-w-0">
-              <div className="h-12 w-12 rounded-md bg-muted overflow-hidden relative flex-shrink-0 border">
+            <div className="flex items-center space-x-3 mb-3 min-w-0">
+              <div className="h-10 w-10 rounded-md bg-muted overflow-hidden relative flex-shrink-0 border">
                 {item.imageUrl ? (
                   <Image 
                     src={item.imageUrl} 
@@ -66,13 +66,13 @@ export function ItemDisplay() {
                   />
                 ) : (
                   <div className="h-full w-full flex items-center justify-center text-muted-foreground/40">
-                    <ImageIcon className="h-6 w-6" />
+                    <ImageIcon className="h-5 w-5" />
                   </div>
                 )}
               </div>
               <div className="flex-grow min-w-0">
-                <p className="font-semibold text-card-foreground truncate" title={item.name}>{item.name}</p>
-                <p className="text-sm text-primary font-medium">
+                <p className="font-semibold text-xs text-card-foreground truncate" title={item.name}>{item.name}</p>
+                <p className="text-xs text-primary font-bold">
                   {formatCurrency(item.price)}
                 </p>
               </div>
@@ -81,10 +81,10 @@ export function ItemDisplay() {
               size="sm" 
               variant="outline" 
               onClick={() => addToCart(item, 1)} 
-              className="ml-4 shrink-0 hover:bg-primary hover:text-primary-foreground transition-colors"
+              className="w-full h-8 text-[10px] sm:text-xs hover:bg-primary hover:text-primary-foreground transition-colors"
               aria-label={`Add ${item.name} to cart`}
             >
-              <PlusCircle className="h-4 w-4 mr-2" />
+              <PlusCircle className="h-3 w-3 mr-1.5" />
               Add
             </Button>
           </div>
