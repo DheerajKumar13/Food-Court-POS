@@ -11,8 +11,8 @@ import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { usePos } from '@/context/PosContext';
 import { 
-  PlusCircle, Search, Trash2, List, UploadCloud, 
-  FileSpreadsheet, CheckCircle, PackageSearch, XSquare, 
+  PlusCircle, Search, Trash2, UploadCloud, 
+  PackageSearch, XSquare, 
   CheckSquare, Tags, Boxes, Edit3, AlertCircle, Info, ImageIcon,
   Tag
 } from 'lucide-react';
@@ -23,9 +23,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
 import Link from 'next/link';
-import type { Item, MappingEntry } from '@/types';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
 
@@ -216,9 +214,9 @@ export default function InventoryPage() {
           <div>
             <h1 className="text-3xl font-bold text-primary flex items-center">
               <Boxes className="mr-3 h-8 w-8" />
-              Inventory Management
+              Inventory Hub
             </h1>
-            <p className="text-muted-foreground">Manage products, categories, and bulk imports with IST support.</p>
+            <p className="text-muted-foreground">Manage products, categories, and bulk imports effortlessly.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Dialog>
@@ -323,7 +321,7 @@ export default function InventoryPage() {
                   ) : (
                     <div className="space-y-2">
                       {filteredItems.map(item => (
-                        <div key={item.id} className="flex items-center justify-between p-4 bg-muted/20 rounded-lg hover:bg-muted/30 transition-colors">
+                        <div key={item.id} className="flex items-center justify-between p-4 bg-muted/20 rounded-lg hover:bg-muted/30 transition-colors border border-transparent hover:border-primary/10">
                           <div className="flex items-center space-x-4 flex-grow min-w-0">
                             {isSelectModeActive && (
                               <Checkbox checked={selectedItemIds.has(item.id)} onCheckedChange={(c) => handleItemSelectionChange(item.id, !!c)} />
@@ -346,11 +344,13 @@ export default function InventoryPage() {
                               <p className="text-sm font-bold text-primary">{formatCurrency(item.price)}</p>
                             </div>
                           </div>
-                          <div className="flex items-center space-x-1">
-                            <Button variant="ghost" size="icon" asChild>
-                              <Link href={`/items/edit/${item.id}`}><Edit3 className="h-4 w-4" /></Link>
+                          <div className="flex items-center space-x-2">
+                            <Button variant="ghost" size="icon" asChild title="Edit Item">
+                              <Link href={`/items/edit/${item.id}`} className="flex items-center justify-center">
+                                <Edit3 className="h-4 w-4 text-primary" />
+                              </Link>
                             </Button>
-                            <Button variant="ghost" size="icon" onClick={() => deleteItemFromContext(item.id)}>
+                            <Button variant="ghost" size="icon" onClick={() => deleteItemFromContext(item.id)} title="Delete Item">
                               <Trash2 className="h-4 w-4 text-destructive" />
                             </Button>
                           </div>
