@@ -11,7 +11,7 @@ import { usePos } from '@/context/PosContext';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { BarChart3, FileText, Download, CalendarDays, XCircle, BarChartHorizontal } from 'lucide-react';
+import { BarChart3, FileText, Download, CalendarDays, XCircle, BarChartHorizontal, Package } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ClientFormattedDate } from '@/components/utils/ClientFormattedDate';
 
@@ -29,7 +29,6 @@ export default function SalesReportPage() {
 
   const filteredSales = useMemo(() => {
     return salesHistory.filter(sale => {
-      // Logic for filtering sales based on IST
       const saleDate = new Date(sale.date);
       
       if (startDate) {
@@ -51,9 +50,7 @@ export default function SalesReportPage() {
   const averageSaleValue = totalSalesCount > 0 ? totalRevenue / totalSalesCount : 0;
 
   const categoryPerformance = useMemo(() => {
-    if (!filteredSales.length || !categories.length) {
-      return [];
-    }
+    if (!filteredSales.length || !categories.length) return [];
 
     const salesByCategoryId: Record<string, { name: string; totalAmount: number; itemCount: number }> = {};
 
@@ -70,11 +67,31 @@ export default function SalesReportPage() {
       });
     });
 
-    return Object.values(salesByCategoryId)
-      .sort((a, b) => b.totalAmount - a.totalAmount);
-
+    return Object.values(salesByCategoryId).sort((a, b) => b.totalAmount - a.totalAmount);
   }, [filteredSales, categories]);
 
+  const itemPerformance = useMemo(() => {
+    if (!filteredSales.length) return [];
+
+    const salesByItemId: Record<string, { name: string; code: string; totalAmount: number; itemCount: number }> = {};
+
+    filteredSales.forEach(sale => {
+      sale.items.forEach(cartItem => {
+        if (!salesByItemId[cartItem.id]) {
+          salesByItemId[cartItem.id] = { 
+            name: cartItem.name, 
+            code: cartItem.itemCode || 'N/A', 
+            totalAmount: 0, 
+            itemCount: 0 
+          };
+        }
+        salesByItemId[cartItem.id].totalAmount += cartItem.price * cartItem.quantity;
+        salesByItemId[cartItem.id].itemCount += cartItem.quantity;
+      });
+    });
+
+    return Object.values(salesByItemId).sort((a, b) => b.itemCount - a.itemCount);
+  }, [filteredSales]);
 
   const handleExportToCSV = () => {
     if (filteredSales.length === 0 && categoryPerformance.length === 0) {
@@ -93,49 +110,39 @@ export default function SalesReportPage() {
     }
     csvRows.push('');
 
-    // Sales History
-    csvRows.push('"Sales History"');
-    const salesHeaders = ["Sale ID", "Date (IST)", "Time (IST)", "Total Items Sold", "Total Amount (INR)"];
-    csvRows.push(salesHeaders.join(','));
-
-    if (filteredSales.length > 0) {
-      filteredSales.forEach(sale => {
-        const saleDate = new Date(sale.date);
-        // Manual formatting for CSV to ensure IST
-        const formattedDate = saleDate.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).split('/').reverse().join('-');
-        const formattedTime = saleDate.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour12: false });
-        const totalItemsQuantity = sale.items.reduce((sum, item) => sum + item.quantity, 0);
-        csvRows.push([
-          `"${sale.id.replace(/"/g, '""')}"`, 
-          formattedDate,
-          formattedTime,
-          totalItemsQuantity,
-          sale.totalAmount.toFixed(2)
-        ].join(','));
-      });
-    } else {
-      csvRows.push('"No sales data for this period."');
-    }
+    // Summary
+    csvRows.push('"Report Summary"');
+    csvRows.push(`"Total Revenue","${totalRevenue.toFixed(2)}"`);
+    csvRows.push(`"Total Sales","${totalSalesCount}"`);
+    csvRows.push(`"Avg. Sale Value","${averageSaleValue.toFixed(2)}"`);
     csvRows.push('');
+
+    // Item Performance
+    csvRows.push('"Item Performance"');
+    csvRows.push('"Rank","Item Name","Code","Units Sold","Revenue (INR)"');
+    itemPerformance.forEach((item, idx) => {
+      csvRows.push(`${idx + 1},"${item.name}","${item.code}",${item.itemCount},${item.totalAmount.toFixed(2)}`);
+    });
     csvRows.push('');
 
     // Category Performance
     csvRows.push('"Category Performance"');
-    const categoryHeaders = ["Rank", "Category", "Items Sold", "Total Revenue (INR)"];
-    csvRows.push(categoryHeaders.join(','));
+    csvRows.push('"Rank","Category","Units Sold","Revenue (INR)"');
+    categoryPerformance.forEach((cat, idx) => {
+      csvRows.push(`${idx + 1},"${cat.name}",${cat.itemCount},${cat.totalAmount.toFixed(2)}`);
+    });
+    csvRows.push('');
 
-    if (categoryPerformance.length > 0) {
-      categoryPerformance.forEach((catPerf, index) => {
-        csvRows.push([
-          index + 1,
-          `"${catPerf.name.replace(/"/g, '""')}"`,
-          catPerf.itemCount,
-          catPerf.totalAmount.toFixed(2)
-        ].join(','));
-      });
-    } else {
-      csvRows.push('"No category performance data for this period."');
-    }
+    // Sales History
+    csvRows.push('"Sales History"');
+    csvRows.push('"Sale ID","Date (IST)","Time (IST)","Items Sold","Total Amount (INR)"');
+    filteredSales.forEach(sale => {
+      const saleDate = new Date(sale.date);
+      const formattedDate = saleDate.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }).split('/').reverse().join('-');
+      const formattedTime = saleDate.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour12: false });
+      const qty = sale.items.reduce((s, i) => s + i.quantity, 0);
+      csvRows.push(`"${sale.id}",${formattedDate},${formattedTime},${qty},${sale.totalAmount.toFixed(2)}`);
+    });
 
     const csvString = csvRows.join('\n');
     const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
@@ -143,13 +150,10 @@ export default function SalesReportPage() {
     if (link.download !== undefined) {
       const url = URL.createObjectURL(blob);
       link.setAttribute("href", url);
-      const baseFilename = 'sales_report_ist';
-      link.setAttribute("download", `${baseFilename}_${new Date().getTime()}.csv`);
-      link.style.visibility = 'hidden';
+      link.setAttribute("download", `sales_report_${new Date().getTime()}.csv`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      URL.revokeObjectURL(url);
     }
   };
 
@@ -159,8 +163,7 @@ export default function SalesReportPage() {
   };
   
   const hasActiveFilters = startDate || endDate;
-  const noDataToExport = filteredSales.length === 0 && categoryPerformance.length === 0;
-
+  const noDataToExport = filteredSales.length === 0;
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -175,7 +178,7 @@ export default function SalesReportPage() {
                   Sales Report (IST)
                 </CardTitle>
                 <CardDescription>
-                  Overview of completed sales transactions in IST. {hasActiveFilters ? "Filters active." : ""}
+                  Overview of completed sales transactions and item performance.
                 </CardDescription>
               </div>
               <Button onClick={handleExportToCSV} variant="outline" size="sm" disabled={noDataToExport}>
@@ -243,27 +246,27 @@ export default function SalesReportPage() {
             </div>
           </CardHeader>
 
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
+          <CardContent className="space-y-8">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <Card className="bg-primary/5 border-primary/20">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium text-muted-foreground">Total Revenue</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{formatCurrency(totalRevenue)}</div>
+                  <div className="text-2xl font-bold text-primary">{formatCurrency(totalRevenue)}</div>
                 </CardContent>
               </Card>
               <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Total Sales</CardTitle>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium text-muted-foreground">Total Sales</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-bold">{totalSalesCount}</div>
                 </CardContent>
               </Card>
               <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Avg. Sale Value</CardTitle>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium text-muted-foreground">Avg. Sale Value</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-bold">{formatCurrency(averageSaleValue)}</div>
@@ -271,83 +274,120 @@ export default function SalesReportPage() {
               </Card>
             </div>
 
-            {categoryPerformance.length > 0 && (
-              <Card className="mt-6 mb-6 shadow-md border border-primary/20">
-                <CardHeader>
+            {itemPerformance.length > 0 && (
+              <Card className="shadow-md border-primary/20">
+                <CardHeader className="bg-primary/5">
                   <CardTitle className="text-xl font-semibold flex items-center text-primary">
-                    <BarChartHorizontal className="mr-2 h-5 w-5" />
-                    Category Performance
+                    <Package className="mr-2 h-5 w-5" />
+                    Item Performance
                   </CardTitle>
-                  <CardDescription>Sales revenue and items sold in IST, ranked by category.</CardDescription>
+                  <CardDescription>Units sold and revenue generated per item.</CardDescription>
                 </CardHeader>
-                <CardContent>
-                  <ScrollArea className="h-[300px] border rounded-md">
+                <CardContent className="p-0">
+                  <ScrollArea className="h-[350px]">
                     <Table>
-                      <TableHeader>
+                      <TableHeader className="bg-muted/50 sticky top-0 z-10">
                         <TableRow>
-                          <TableHead className="w-[80px]">Rank</TableHead>
-                          <TableHead>Category</TableHead>
-                          <TableHead className="text-center">Items Sold</TableHead>
-                          <TableHead className="text-right">Total Revenue</TableHead>
+                          <TableHead className="w-[80px] text-center">Rank</TableHead>
+                          <TableHead>Item Name</TableHead>
+                          <TableHead>Code</TableHead>
+                          <TableHead className="text-center">Units Sold</TableHead>
+                          <TableHead className="text-right pr-6">Revenue</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {categoryPerformance.map((catPerf, index) => (
-                          <TableRow key={catPerf.name} className="hover:bg-muted/10">
-                            <TableCell className="font-medium text-center">{index + 1}</TableCell>
-                            <TableCell>{catPerf.name}</TableCell>
-                            <TableCell className="text-center">{catPerf.itemCount}</TableCell>
-                            <TableCell className="text-right font-semibold">{formatCurrency(catPerf.totalAmount)}</TableCell>
+                        {itemPerformance.map((item, index) => (
+                          <TableRow key={item.name} className="hover:bg-muted/10">
+                            <TableCell className="text-center font-medium">{index + 1}</TableCell>
+                            <TableCell className="font-semibold">{item.name}</TableCell>
+                            <TableCell className="text-xs font-code text-muted-foreground">{item.code}</TableCell>
+                            <TableCell className="text-center">{item.itemCount}</TableCell>
+                            <TableCell className="text-right pr-6 font-bold text-primary">{formatCurrency(item.totalAmount)}</TableCell>
                           </TableRow>
                         ))}
                       </TableBody>
                     </Table>
-                     <ScrollBar orientation="vertical" />
+                    <ScrollBar orientation="vertical" />
                   </ScrollArea>
                 </CardContent>
               </Card>
             )}
 
-            <h3 className="text-xl font-semibold mb-4 pt-4 border-t">Sales History (IST)</h3>
-            {salesHistory.length === 0 ? (
-              <div className="text-center py-10 text-muted-foreground">
-                <FileText className="mx-auto h-12 w-12 mb-4" />
-                <p className="text-lg font-semibold">No sales recorded yet.</p>
-                <p>Complete some sales to see them appear here.</p>
-              </div>
-            ) : filteredSales.length === 0 && hasActiveFilters ? (
-               <div className="text-center py-10 text-muted-foreground">
-                <FileText className="mx-auto h-12 w-12 mb-4" />
-                <p className="text-lg font-semibold">No sales match your filters.</p>
-                <p>Try adjusting or clearing the date range.</p>
-              </div>
-            ) : (
-              <ScrollArea className="h-[400px] border rounded-md">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-[150px]">Sale ID</TableHead>
-                      <TableHead>Date & Time (IST)</TableHead>
-                      <TableHead className="text-center">Items</TableHead>
-                      <TableHead className="text-right">Total Amount</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredSales.map((sale) => (
-                      <TableRow key={sale.id} className="hover:bg-muted/10">
-                        <TableCell className="font-medium font-code">{sale.id}</TableCell>
-                        <TableCell><ClientFormattedDate isoDateString={sale.date} /></TableCell>
-                        <TableCell className="text-center">{sale.items.reduce((sum, item) => sum + item.quantity, 0)}</TableCell>
-                        <TableCell className="text-right font-semibold">{formatCurrency(sale.totalAmount)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-                <ScrollBar orientation="vertical" />
-              </ScrollArea>
+            {categoryPerformance.length > 0 && (
+              <Card className="shadow-md">
+                <CardHeader className="bg-accent/5">
+                  <CardTitle className="text-xl font-semibold flex items-center text-accent">
+                    <BarChartHorizontal className="mr-2 h-5 w-5" />
+                    Category Performance
+                  </CardTitle>
+                  <CardDescription>Sales grouped by category.</CardDescription>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <ScrollArea className="h-[250px]">
+                    <Table>
+                      <TableHeader className="bg-muted/50 sticky top-0 z-10">
+                        <TableRow>
+                          <TableHead className="w-[80px] text-center">Rank</TableHead>
+                          <TableHead>Category</TableHead>
+                          <TableHead className="text-center">Units Sold</TableHead>
+                          <TableHead className="text-right pr-6">Revenue</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {categoryPerformance.map((cat, index) => (
+                          <TableRow key={cat.name} className="hover:bg-muted/10">
+                            <TableCell className="text-center font-medium">{index + 1}</TableCell>
+                            <TableCell>{cat.name}</TableCell>
+                            <TableCell className="text-center">{cat.itemCount}</TableCell>
+                            <TableCell className="text-right pr-6 font-semibold">{formatCurrency(cat.totalAmount)}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                    <ScrollBar orientation="vertical" />
+                  </ScrollArea>
+                </CardContent>
+              </Card>
             )}
+
+            <div className="space-y-4">
+              <h3 className="text-xl font-bold text-foreground flex items-center">
+                <FileText className="mr-2 h-5 w-5 text-primary" />
+                Sales History (IST)
+              </h3>
+              {filteredSales.length === 0 ? (
+                <div className="text-center py-20 bg-muted/20 rounded-xl border border-dashed">
+                  <FileText className="mx-auto h-12 w-12 mb-4 opacity-20" />
+                  <p className="text-lg font-semibold text-muted-foreground">No sales recorded for this period.</p>
+                </div>
+              ) : (
+                <ScrollArea className="h-[400px] border rounded-lg shadow-inner">
+                  <Table>
+                    <TableHeader className="bg-muted/50 sticky top-0 z-10">
+                      <TableRow>
+                        <TableHead className="w-[150px]">Sale ID</TableHead>
+                        <TableHead>Date & Time (IST)</TableHead>
+                        <TableHead className="text-center">Total Items</TableHead>
+                        <TableHead className="text-right pr-6">Total Amount</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredSales.map((sale) => (
+                        <TableRow key={sale.id} className="hover:bg-muted/5">
+                          <TableCell className="font-code text-xs font-medium">{sale.id}</TableCell>
+                          <TableCell className="text-sm"><ClientFormattedDate isoDateString={sale.date} /></TableCell>
+                          <TableCell className="text-center">{sale.items.reduce((sum, item) => sum + item.quantity, 0)}</TableCell>
+                          <TableCell className="text-right pr-6 font-bold">{formatCurrency(sale.totalAmount)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                  <ScrollBar orientation="vertical" />
+                </ScrollArea>
+              )}
+            </div>
           </CardContent>
-           <CardFooter className="text-sm text-muted-foreground pt-4 border-t">
+          <CardFooter className="text-sm text-muted-foreground pt-4 border-t bg-muted/5">
             Report generated on (IST): {generationTime ? <ClientFormattedDate isoDateString={generationTime} /> : 'Loading...'}
           </CardFooter>
         </Card>
