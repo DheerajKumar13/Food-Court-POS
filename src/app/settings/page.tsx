@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
-import { Save, Settings, Building, Palette, ReceiptText, SlidersHorizontal, FileSpreadsheet, Plus, Trash2, Mail, Clock, Phone } from 'lucide-react';
+import { Save, Settings, Building, Palette, ReceiptText, SlidersHorizontal, FileSpreadsheet, Plus, Trash2, Mail, Clock, Phone, Send, Loader2 } from 'lucide-react';
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -16,6 +16,7 @@ import type { ThemeSetting, CsvMapping, MappingEntry } from '@/types';
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from '@/components/ui/textarea';
 import { v4 as uuidv4 } from 'uuid';
+import { sendDailyReport } from '@/ai/flows/send-daily-report';
 
 type SettingSection = "companyName" | "appearance" | "billing" | "generalPosSettings" | "csvMapping";
 
@@ -38,7 +39,8 @@ export default function SettingsPage() {
     taxRate, setTaxRate,
     upiId, setUpiId,
     isTokenSystemEnabled, setIsTokenSystemEnabled,
-    csvMapping, setCsvMapping
+    csvMapping, setCsvMapping,
+    salesHistory
   } = usePos();
   const { toast } = useToast();
 
@@ -53,6 +55,8 @@ export default function SettingsPage() {
   const [currentUpiId, setCurrentUpiId] = useState(upiId);
   const [currentCsvMapping, setCurrentCsvMapping] = useState<CsvMapping>(csvMapping);
   
+  const [isSendingReport, setIsSendingReport] = useState(false);
+
   // New Mapping Input States
   const [newHeaderName, setNewHeaderName] = useState("");
   const [newTargetField, setNewTargetField] = useState<string>("name");
@@ -78,6 +82,50 @@ export default function SettingsPage() {
     setReportEmails(currentReportEmails);
     setDailyReportTime(currentDailyReportTime);
     toast({ title: "Company Info Saved" });
+  };
+
+  const handleManualReportSend = async () => {
+    if (!currentReportEmails.trim()) {
+      toast({ 
+        title: "Missing Emails", 
+        description: "Please enter at least one recipient email address.", 
+        variant: "destructive" 
+      });
+      return;
+    }
+
+    setIsSendingReport(true);
+    try {
+      const now = new Date();
+      const istDate = now.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' });
+      
+      const todaySales = salesHistory.filter(sale => {
+        const saleDate = new Date(sale.date);
+        const saleIstDate = saleDate.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' });
+        return saleIstDate === istDate;
+      });
+
+      const totalRevenue = todaySales.reduce((sum, s) => sum + s.totalAmount, 0);
+      const salesCount = todaySales.length;
+      const emails = currentReportEmails.split(',').map(e => e.trim()).filter(e => e !== '');
+
+      const result = await sendDailyReport({
+        emails,
+        totalRevenue,
+        salesCount,
+        companyName: currentCompanyName
+      });
+
+      if (result.success) {
+        toast({ title: "Success", description: result.message });
+      } else {
+        toast({ title: "Failed to Send", description: result.message, variant: "destructive" });
+      }
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    } finally {
+      setIsSendingReport(false);
+    }
   };
 
   const handleSaveAppearanceSettings = () => {
@@ -187,13 +235,33 @@ export default function SettingsPage() {
                     <Input id="company-phone-input" value={currentCompanyPhone} onChange={(e) => setCurrentCompanyPhone(e.target.value)} placeholder="+91 12345 67890" />
                   </div>
                   <div className="border-t pt-6 space-y-6">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-base font-semibold">Daily Sales Email Report (IST)</Label>
-                      <Switch checked={isDailyReportEnabled} onCheckedChange={setIsDailyReportEnabled} />
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div>
+                        <Label className="text-base font-semibold">Daily Sales Email Report (IST)</Label>
+                        <p className="text-xs text-muted-foreground">Automated daily summary sent to your team.</p>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          onClick={handleManualReportSend} 
+                          disabled={isSendingReport}
+                          className="text-xs"
+                        >
+                          {isSendingReport ? (
+                            <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+                          ) : (
+                            <Send className="mr-2 h-3 w-3" />
+                          )}
+                          Send Report Now
+                        </Button>
+                        <Switch checked={isDailyReportEnabled} onCheckedChange={setIsDailyReportEnabled} />
+                      </div>
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="report-emails-input" className="flex items-center"><Mail className="mr-2 h-4 w-4" /> Report Recipient Emails</Label>
                       <Input id="report-emails-input" value={currentReportEmails} onChange={(e) => setCurrentReportEmails(e.target.value)} placeholder="email1@example.com, email2@example.com" />
+                      <p className="text-[10px] text-muted-foreground italic">Separate multiple emails with commas.</p>
                     </div>
                     <div className="space-y-2 w-48">
                       <Label htmlFor="report-time-input" className="flex items-center"><Clock className="mr-2 h-4 w-4" /> IST Trigger Time</Label>
