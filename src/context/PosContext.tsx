@@ -81,7 +81,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
   // Load from LocalStorage on mount
   useEffect(() => {
-    const load = (key: string) => localStorage.getItem(key);
+    const load = (key: string) => typeof window !== 'undefined' ? localStorage.getItem(key) : null;
     
     try {
       const storedName = load(STORAGE_KEYS.COMPANY_NAME);
@@ -126,6 +126,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
   // Theme Management
   useEffect(() => {
+    if (typeof window === 'undefined') return;
     const root = window.document.documentElement;
     const applyThemeClasses = (effectiveTheme: 'light' | 'dark') => {
       root.classList.remove('light', 'dark');
@@ -139,6 +140,59 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
       applyThemeClasses(isDark ? 'dark' : 'light');
     }
   }, [theme]);
+
+  // Daily Report Trigger Logic (IST)
+  useEffect(() => {
+    if (!isDailyReportEnabled) return;
+
+    const checkReportTime = () => {
+      const now = new Date();
+      // Format current time in IST for comparison
+      const istTime = now.toLocaleTimeString('en-GB', { 
+        timeZone: 'Asia/Kolkata', 
+        hour12: false, 
+        hour: '2-digit', 
+        minute: '2-digit' 
+      });
+      
+      const istDate = now.toLocaleDateString('en-GB', { 
+        timeZone: 'Asia/Kolkata' 
+      });
+
+      // If scheduled time reached and hasn't triggered today yet
+      if (istTime === dailyReportTime && lastReportTriggeredRef.current !== istDate) {
+        // Calculate today's sales stats in IST
+        const todaySales = salesHistory.filter(sale => {
+          const saleDate = new Date(sale.date);
+          const saleIstDate = saleDate.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' });
+          return saleIstDate === istDate;
+        });
+
+        const totalRevenue = todaySales.reduce((sum, s) => sum + s.totalAmount, 0);
+        const salesCount = todaySales.length;
+        const emails = reportEmails.split(',').map(e => e.trim()).filter(e => e !== '');
+
+        if (emails.length > 0) {
+          sendDailyReport({
+            emails,
+            totalRevenue,
+            salesCount,
+            companyName
+          }).then(res => {
+            if (res.success) {
+              toast({ title: "Daily Report Sent (Simulated)", description: res.message });
+              lastReportTriggeredRef.current = istDate;
+            }
+          }).catch(err => {
+            console.error("Failed to send daily report:", err);
+          });
+        }
+      }
+    };
+
+    const intervalId = setInterval(checkReportTime, 30000); // Check every 30 seconds
+    return () => clearInterval(intervalId);
+  }, [isDailyReportEnabled, dailyReportTime, salesHistory, reportEmails, companyName, toast]);
 
   // Derived active cart
   const cart = useMemo(() => {

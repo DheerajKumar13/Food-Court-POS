@@ -36,15 +36,21 @@ const sendDailyReportFlow = ai.defineFlow(
     outputSchema: SendDailyReportOutputSchema,
   },
   async input => {
-    // In a real application, you would use an email service here.
-    // For this prototype, we simulate the logic and log the report.
-    console.log(`[DAILY REPORT TRIGGERED for ${input.companyName}]`);
-    console.log(`Sending to: ${input.emails.join(', ')}`);
-    console.log(`Daily Total: ₹${input.totalRevenue.toFixed(2)} (${input.salesCount} sales)`);
+    // NOTE: In a production environment, you would integrate with an email provider (e.g., SendGrid, Mailgun).
+    // For this prototype, we simulate the logic and log the detailed report to the system logs.
+    const timestamp = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+    
+    console.log(`--- [DAILY SALES REPORT SIMULATION] ---`);
+    console.log(`Triggered At (IST): ${timestamp}`);
+    console.log(`Company: ${input.companyName}`);
+    console.log(`Recipients: ${input.emails.join(', ')}`);
+    console.log(`Daily Total Revenue: ₹${input.totalRevenue.toFixed(2)}`);
+    console.log(`Number of Sales: ${input.salesCount}`);
+    console.log(`----------------------------------------`);
 
     return {
       success: true,
-      message: `Successfully simulated sending report to ${input.emails.length} recipients.`,
+      message: `Daily report for ${input.companyName} successfully simulated for ${input.emails.length} recipients. Check system logs for details.`,
     };
   }
 );
