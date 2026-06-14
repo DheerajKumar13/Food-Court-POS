@@ -101,7 +101,7 @@ export default function SettingsPage() {
 
   const addMappingRow = () => {
     if (!newHeaderName.trim()) {
-      toast({ title: "Error", description: "Please enter a CSV header name.", variant: "destructive" });
+      toast({ title: "Error", description: "Please enter a CSV column name.", variant: "destructive" });
       return;
     }
     const newRow: MappingEntry = {
@@ -109,8 +109,12 @@ export default function SettingsPage() {
       field: newTargetField as any,
       header: newHeaderName.trim(),
     };
-    setCurrentCsvMapping(prev => [...prev, newRow]);
+    setCurrentCsvMapping(prev => [newRow, ...prev]);
     setNewHeaderName("");
+  };
+
+  const updateMappingField = (id: string, field: any) => {
+    setCurrentCsvMapping(prev => prev.map(row => row.id === id ? { ...row, field } : row));
   };
 
   const removeMappingRow = (id: string) => {
@@ -131,7 +135,7 @@ export default function SettingsPage() {
       <main className="flex-grow container mx-auto px-4 py-8">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
           <div className="md:col-span-3">
-            <Card className="sticky top-24 shadow-lg">
+            <Card className="sticky top-24 shadow-lg border-primary/20">
               <CardHeader>
                 <CardTitle className="text-xl font-headline flex items-center text-primary">
                   <Settings className="mr-2 h-5 w-5" />
@@ -176,20 +180,20 @@ export default function SettingsPage() {
                   </div>
                   <div className="border-t pt-6 space-y-6">
                     <div className="flex items-center justify-between">
-                      <Label className="text-base">Daily Sales Email Report</Label>
+                      <Label className="text-base font-semibold">Daily Sales Email Report (IST)</Label>
                       <Switch checked={isDailyReportEnabled} onCheckedChange={setIsDailyReportEnabled} />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="report-emails-input" className="flex items-center"><Mail className="mr-2 h-4 w-4" /> Report Emails</Label>
+                      <Label htmlFor="report-emails-input" className="flex items-center"><Mail className="mr-2 h-4 w-4" /> Report Recipient Emails</Label>
                       <Input id="report-emails-input" value={currentReportEmails} onChange={(e) => setCurrentReportEmails(e.target.value)} placeholder="email1@example.com, email2@example.com" />
                     </div>
                     <div className="space-y-2 w-48">
-                      <Label htmlFor="report-time-input" className="flex items-center"><Clock className="mr-2 h-4 w-4" /> Trigger Time</Label>
+                      <Label htmlFor="report-time-input" className="flex items-center"><Clock className="mr-2 h-4 w-4" /> IST Trigger Time</Label>
                       <Input id="report-time-input" type="time" value={currentDailyReportTime} onChange={(e) => setCurrentDailyReportTime(e.target.value)} />
                     </div>
                   </div>
                 </CardContent>
-                <CardFooter><Button onClick={handleSaveCompanyInfo} className="ml-auto"><Save className="mr-2 h-4 w-4" /> Save</Button></CardFooter>
+                <CardFooter><Button onClick={handleSaveCompanyInfo} className="ml-auto"><Save className="mr-2 h-4 w-4" /> Save Info</Button></CardFooter>
               </Card>
             )}
 
@@ -205,7 +209,7 @@ export default function SettingsPage() {
                     ))}
                   </RadioGroup>
                 </CardContent>
-                <CardFooter><Button onClick={handleSaveAppearanceSettings} className="ml-auto"><Save className="mr-2 h-4 w-4" /> Save</Button></CardFooter>
+                <CardFooter><Button onClick={handleSaveAppearanceSettings} className="ml-auto"><Save className="mr-2 h-4 w-4" /> Save Theme</Button></CardFooter>
               </Card>
             )}
 
@@ -215,7 +219,7 @@ export default function SettingsPage() {
                 <CardContent className="space-y-6">
                   <div className="flex items-center space-x-2">
                     <Switch id="tax-enable-switch" checked={isTaxEnabled} onCheckedChange={setIsTaxEnabled} />
-                    <Label htmlFor="tax-enable-switch">Enable Tax</Label>
+                    <Label htmlFor="tax-enable-switch">Enable Tax Calculation</Label>
                   </div>
                   {isTaxEnabled && (
                     <div className="space-y-2 pl-8">
@@ -224,11 +228,11 @@ export default function SettingsPage() {
                     </div>
                   )}
                   <div className="space-y-2">
-                    <Label htmlFor="upi-id-input">UPI ID</Label>
+                    <Label htmlFor="upi-id-input">UPI ID for Payments</Label>
                     <Input id="upi-id-input" value={currentUpiId} onChange={(e) => setCurrentUpiId(e.target.value)} placeholder="your-id@bank" />
                   </div>
                 </CardContent>
-                <CardFooter><Button onClick={handleSaveBillingSettings} className="ml-auto"><Save className="mr-2 h-4 w-4" /> Save</Button></CardFooter>
+                <CardFooter><Button onClick={handleSaveBillingSettings} className="ml-auto"><Save className="mr-2 h-4 w-4" /> Save Billing</Button></CardFooter>
               </Card>
             )}
 
@@ -241,29 +245,29 @@ export default function SettingsPage() {
                     <Label htmlFor="token-system-enable-switch">Enable Token System</Label>
                   </div>
                 </CardContent>
-                <CardFooter><Button onClick={handleSaveGeneralPosSettings} className="ml-auto"><Save className="mr-2 h-4 w-4" /> Save</Button></CardFooter>
+                <CardFooter><Button onClick={handleSaveGeneralPosSettings} className="ml-auto"><Save className="mr-2 h-4 w-4" /> Save POS Settings</Button></CardFooter>
               </Card>
             )}
 
             {activeSection === "csvMapping" && (
               <Card className="w-full shadow-xl">
                 <CardHeader>
-                  <CardTitle className="flex items-center"><FileSpreadsheet className="mr-2 h-6 w-6" /> CSV Mapping</CardTitle>
-                  <CardDescription>Map your CSV columns to POS fields. Type the column name and select the field to add.</CardDescription>
+                  <CardTitle className="flex items-center text-primary"><FileSpreadsheet className="mr-2 h-6 w-6" /> CSV Field Mapping</CardTitle>
+                  <CardDescription>Configure how column headers in your Excel/CSV files map to POS fields.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 p-3 border rounded-lg bg-muted/10">
-                    <div className="sm:col-span-5">
-                      <Label className="text-xs mb-1 block">CSV Column Name</Label>
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 p-4 border rounded-lg bg-muted/30">
+                    <div className="sm:col-span-6">
+                      <Label className="text-xs mb-1.5 block font-bold">CSV Column Header Name</Label>
                       <Input 
-                        placeholder="e.g. item_name" 
+                        placeholder="e.g. Item Name, Price, etc." 
                         value={newHeaderName} 
                         onChange={(e) => setNewHeaderName(e.target.value)} 
                         onKeyDown={(e) => e.key === 'Enter' && addMappingRow()}
                       />
                     </div>
-                    <div className="sm:col-span-5">
-                      <Label className="text-xs mb-1 block">POS Field</Label>
+                    <div className="sm:col-span-4">
+                      <Label className="text-xs mb-1.5 block font-bold">Map to POS Field</Label>
                       <Select value={newTargetField} onValueChange={setNewTargetField}>
                         <SelectTrigger>
                           <SelectValue />
@@ -283,28 +287,46 @@ export default function SettingsPage() {
                   </div>
 
                   <div className="space-y-2">
-                    {currentCsvMapping.map((row) => (
-                      <div key={row.id} className="flex items-center justify-between p-3 bg-muted/20 rounded-lg animate-in fade-in slide-in-from-top-1">
-                        <div className="flex flex-col">
-                          <span className="text-sm font-bold text-primary">{row.header}</span>
-                          <span className="text-xs text-muted-foreground">Maps to {INTERNAL_FIELDS.find(f => f.value === row.field)?.label}</span>
-                        </div>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          onClick={() => removeMappingRow(row.id)}
-                          className="text-destructive hover:bg-destructive/10"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                    {currentCsvMapping.length === 0 ? (
+                      <div className="text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg">
+                        No mappings defined. Add one above.
                       </div>
-                    ))}
+                    ) : (
+                      currentCsvMapping.map((row) => (
+                        <div key={row.id} className="flex items-center justify-between p-4 bg-card border rounded-lg shadow-sm hover:border-primary/40 transition-colors">
+                          <div className="flex flex-col flex-grow">
+                            <span className="text-sm font-bold text-primary">{row.header}</span>
+                            <span className="text-xs text-muted-foreground">Maps to:</span>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <Select value={row.field} onValueChange={(v) => updateMappingField(row.id, v)}>
+                              <SelectTrigger className="w-[140px] h-8 text-xs">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {INTERNAL_FIELDS.map(f => (
+                                  <SelectItem key={f.value} value={f.value}>{f.label}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              onClick={() => removeMappingRow(row.id)}
+                              className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))
+                    )}
                   </div>
                 </CardContent>
                 <CardFooter className="flex justify-between border-t pt-6">
-                  <p className="text-xs text-muted-foreground italic">Added mappings appear above the (+) button.</p>
+                  <p className="text-xs text-muted-foreground italic">New mappings are added to the top of the list.</p>
                   <Button onClick={handleSaveCsvMapping}>
-                    <Save className="mr-2 h-4 w-4" /> Save All Mappings
+                    <Save className="mr-2 h-4 w-4" /> Save Mappings
                   </Button>
                 </CardFooter>
               </Card>

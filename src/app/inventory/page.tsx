@@ -13,7 +13,7 @@ import { usePos } from '@/context/PosContext';
 import { 
   PlusCircle, Search, Trash2, List, UploadCloud, 
   FileSpreadsheet, CheckCircle, PackageSearch, XSquare, 
-  CheckSquare, Tags, Boxes, Edit3
+  CheckSquare, Tags, Boxes, Edit3, AlertCircle
 } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import Papa from 'papaparse';
@@ -31,7 +31,7 @@ interface PreviewItem {
   name: string;
   categoryId: string;
   categoryName?: string;
-  price: string;
+  priceRaw: string;
   itemCode?: string;
   isValid: boolean;
   parsedPrice?: number;
@@ -66,7 +66,7 @@ export default function InventoryPage() {
       skipEmptyLines: true,
       complete: (results) => {
         if (results.data.length === 0) {
-          toast({ variant: "destructive", title: "Empty File" });
+          toast({ variant: "destructive", title: "Empty File", description: "The CSV file contains no data." });
           return;
         }
         processCsvData(results.data);
@@ -88,28 +88,42 @@ export default function InventoryPage() {
     const codeHeader = getHeaderFromMapping('itemCode');
 
     const previewList: PreviewItem[] = data.map((row) => {
-      const name = String(row[nameHeader] || "").trim();
-      const categoryId = String(row[categoryHeader] || "").trim();
-      const priceStr = String(row[priceHeader] || "").trim();
-      const itemCode = String(row[codeHeader] || "").trim();
+      // Robust header lookup (case-insensitive and trimmed)
+      const getValue = (header: string) => {
+        const key = Object.keys(row).find(k => k.trim().toLowerCase() === header.trim().toLowerCase());
+        return key ? String(row[key] || "").trim() : "";
+      };
+
+      const name = getValue(nameHeader);
+      const categoryStr = getValue(categoryHeader);
+      const priceStr = getValue(priceHeader);
+      const itemCode = getValue(codeHeader);
 
       const validationMessages: string[] = [];
       let isValid = true;
-      let parsedPrice = parseFloat(priceStr);
       
-      const foundCategory = categories.find(c => c.id === categoryId || c.name.toLowerCase() === categoryId.toLowerCase());
+      // Clean price string: remove currency symbols, commas, etc.
+      const cleanPriceStr = priceStr.replace(/[^\d.-]/g, '');
+      let parsedPrice = parseFloat(cleanPriceStr);
+      
+      const foundCategory = categories.find(c => 
+        c.id.toLowerCase() === categoryStr.toLowerCase() || 
+        c.name.toLowerCase() === categoryStr.toLowerCase()
+      );
 
-      if (!name) { validationMessages.push("Name missing"); isValid = false; }
-      if (!categoryId) { validationMessages.push("Category missing"); isValid = false; }
-      else if (!foundCategory) { validationMessages.push(`Category "${categoryId}" unknown`); isValid = false; }
-      if (isNaN(parsedPrice)) { validationMessages.push("Invalid price"); isValid = false; }
+      if (!name) { validationMessages.push("Item name is missing."); isValid = false; }
+      if (!categoryStr) { validationMessages.push("Category is missing."); isValid = false; }
+      else if (!foundCategory) { validationMessages.push(`Category "${categoryStr}" not found.`); isValid = false; }
+      
+      if (!priceStr) { validationMessages.push("Price is missing."); isValid = false; }
+      else if (isNaN(parsedPrice)) { validationMessages.push(`Invalid price: "${priceStr}"`); isValid = false; }
 
       return {
         id: uuidv4(),
         name,
-        categoryId: foundCategory?.id || categoryId,
+        categoryId: foundCategory?.id || categoryStr,
         categoryName: foundCategory?.name,
-        price: priceStr,
+        priceRaw: priceStr,
         itemCode,
         isValid,
         parsedPrice: isNaN(parsedPrice) ? undefined : parsedPrice,
@@ -121,20 +135,22 @@ export default function InventoryPage() {
   };
 
   const handleConfirmImport = () => {
-    let count = 0;
-    itemsToPreview.forEach(item => {
-      if (item.isValid && item.parsedPrice !== undefined) {
-        addItemToContext({
-          id: uuidv4(),
-          name: item.name,
-          category: item.categoryId,
-          price: item.parsedPrice,
-          itemCode: item.itemCode,
-        });
-        count++;
-      }
+    const validItems = itemsToPreview.filter(i => i.isValid && i.parsedPrice !== undefined);
+    
+    validItems.forEach(item => {
+      addItemToContext({
+        id: uuidv4(),
+        name: item.name,
+        category: item.categoryId,
+        price: item.parsedPrice!,
+        itemCode: item.itemCode,
+      });
     });
-    toast({ title: "Imported", description: `${count} items added.` });
+    
+    toast({ 
+      title: "Import Successful", 
+      description: `Successfully added ${validItems.length} items to your inventory.` 
+    });
     setIsPreviewDialogOpen(false);
   };
 
@@ -163,7 +179,7 @@ export default function InventoryPage() {
               <Boxes className="mr-3 h-8 w-8" />
               Inventory Management
             </h1>
-            <p className="text-muted-foreground">Manage your products, categories, and bulk operations here.</p>
+            <p className="text-muted-foreground">Manage products, categories, and bulk imports with IST support.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Dialog>
@@ -242,7 +258,7 @@ export default function InventoryPage() {
           <DialogContent className="max-w-4xl">
             <DialogHeader>
               <DialogTitle>Import Preview</DialogTitle>
-              <DialogDescription>Review these items using the mapping from your settings.</DialogDescription>
+              <DialogDescription>Review mapped items. Errors must be fixed in CSV or Settings before importing.</DialogDescription>
             </DialogHeader>
             <ScrollArea className="h-[400px] mt-4 border rounded-md">
               <Table>
@@ -252,28 +268,41 @@ export default function InventoryPage() {
                     <TableHead>Name</TableHead>
                     <TableHead>Category</TableHead>
                     <TableHead>Price</TableHead>
-                    <TableHead>Errors</TableHead>
+                    <TableHead>Issues</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {itemsToPreview.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell><Badge variant={item.isValid ? "default" : "destructive"}>{item.isValid ? "OK" : "Error"}</Badge></TableCell>
-                      <TableCell>{item.name}</TableCell>
-                      <TableCell>{item.categoryName || item.categoryId}</TableCell>
-                      <TableCell>{item.parsedPrice ? formatCurrency(item.parsedPrice) : item.price}</TableCell>
-                      <TableCell className="text-xs text-destructive">{item.validationMessages.join(', ')}</TableCell>
+                    <TableRow key={item.id} className={item.isValid ? "" : "bg-destructive/5"}>
+                      <TableCell>
+                        <Badge variant={item.isValid ? "default" : "destructive"}>
+                          {item.isValid ? "OK" : "Error"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="font-medium">{item.name || <span className="text-destructive">Missing</span>}</TableCell>
+                      <TableCell>{item.categoryName || <span className="text-destructive italic">{item.categoryId || 'Missing'}</span>}</TableCell>
+                      <TableCell>{item.parsedPrice !== undefined ? formatCurrency(item.parsedPrice) : <span className="text-destructive">{item.priceRaw}</span>}</TableCell>
+                      <TableCell className="text-xs text-destructive">
+                        {item.validationMessages.length > 0 && (
+                          <div className="flex items-center gap-1">
+                            <AlertCircle className="h-3 w-3" />
+                            {item.validationMessages.join(', ')}
+                          </div>
+                        )}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
             </ScrollArea>
-            <DialogFooter className="mt-6 flex justify-between">
-              <Button variant="outline" asChild><Link href="/settings">Edit CSV Mapping</Link></Button>
+            <DialogFooter className="mt-6 flex justify-between sm:justify-between items-center">
+              <div className="text-sm text-muted-foreground">
+                {itemsToPreview.filter(i => i.isValid).length} of {itemsToPreview.length} items ready.
+              </div>
               <div className="flex gap-2">
                 <Button variant="ghost" onClick={() => setIsPreviewDialogOpen(false)}>Cancel</Button>
                 <Button onClick={handleConfirmImport} disabled={!itemsToPreview.some(i => i.isValid)}>
-                  Import {itemsToPreview.filter(i => i.isValid).length} Valid Items
+                  Add Valid Items
                 </Button>
               </div>
             </DialogFooter>
