@@ -206,6 +206,15 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     localStorage.setItem(CSV_MAPPING_STORAGE_KEY, JSON.stringify(mapping));
   }, []);
 
+  const formatCurrency = useCallback((amount: number): string => {
+    const safeAmount = (typeof amount === 'number' && !isNaN(amount)) ? amount : 0;
+    // Manual prepend of the Rupee symbol \u20B9 to ensure visibility
+    return `\u20B9${safeAmount.toLocaleString('en-IN', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+  }, []);
+
   const saleNameCounterRef = useRef(101); 
   const [pendingSales, setPendingSales] = useState<PendingSale[]>(() => {
     const initialSaleName = "Order 100";
@@ -221,17 +230,6 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         if (currentActiveSale) setCart(currentActiveSale.items);
     }
   }, [activeSaleId, pendingSales]);
-
-  const formatCurrency = (amount: number): string => {
-    const safeAmount = (typeof amount === 'number' && !isNaN(amount)) ? amount : 0;
-    // Forcing INR locale and style to ensure the ₹ symbol is displayed
-    return safeAmount.toLocaleString('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-  };
 
   const historicalSalesDataString = useMemo(() => {
     return JSON.stringify(salesHistory.map(sale => ({

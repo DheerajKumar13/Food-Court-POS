@@ -3,18 +3,6 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  font-family: 'Inter', sans-serif; /* Default body font */
-}
-
-h1, h2, h3, h4, h5, h6 {
-  font-family: 'Inter', sans-serif; /* Default headline font */
-}
-
-code, pre {
-  font-family: 'Inter', monospace; /* Default code font */
-}
-
 @layer base {
   :root {
     --background: 0 0% 94%; /* #F0F0F0 Light Grey */
@@ -43,50 +31,50 @@ code, pre {
     --chart-5: 27 87% 67%;
     --radius: 0.5rem;
 
-    /* Sidebar specific colors, can be adjusted if sidebar design is complex */
-    --sidebar-background: 0 0% 98%; /* Lighter than main background for differentiation */
+    /* Sidebar specific colors */
+    --sidebar-background: 0 0% 98%;
     --sidebar-foreground: 240 5.3% 26.1%;
-    --sidebar-primary: 197 71% 52%; /* Primary color for active/selected items */
+    --sidebar-primary: 197 71% 52%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 180 100% 25%; /* Accent for hover states */
+    --sidebar-accent: 180 100% 25%;
     --sidebar-accent-foreground: 0 0% 98%;
     --sidebar-border: 0 0% 85%;
     --sidebar-ring: 197 71% 52%;
   }
 
   .dark {
-    --background: 240 6% 10%; /* Softer dark blue/grey e.g. #17171A */
-    --foreground: 0 0% 98%; /* Almost white */
-    --card: 240 5% 13%; /* Slightly lighter than background e.g. #1F1F23 */
+    --background: 240 6% 10%;
+    --foreground: 0 0% 98%;
+    --card: 240 5% 13%;
     --card-foreground: 0 0% 98%;
-    --popover: 240 5% 13%; /* Same as card */
+    --popover: 240 5% 13%;
     --popover-foreground: 0 0% 98%;
-    --primary: 197 71% 52%; /* Keep vivid blue */
-    --primary-foreground: 0 0% 100%; /* White */
-    --secondary: 240 5% 18%; /* Darker grey for secondary elements e.g. #29292E */
+    --primary: 197 71% 52%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 240 5% 18%;
     --secondary-foreground: 0 0% 98%;
-    --muted: 240 5% 15%; /* Muted backgrounds e.g. #242428 */
-    --muted-foreground: 0 0% 63.9%; /* Mid-grey for text on muted */
-    --accent: 180 100% 35%; /* Keep teal, slightly lighter for dark mode */
+    --muted: 240 5% 15%;
+    --muted-foreground: 0 0% 63.9%;
+    --accent: 180 100% 35%;
     --accent-foreground: 0 0% 98%;
-    --destructive: 0 70% 50%; /* More vibrant red e.g. #FF4D4D */
+    --destructive: 0 70% 50%;
     --destructive-foreground: 0 0% 98%;
-    --border: 240 4% 20%; /* Subtle border e.g. #2E2E33 */
-    --input: 240 4% 20%; /* Consistent with border */
-    --ring: 197 71% 52%; /* Primary blue */
+    --border: 240 4% 20%;
+    --input: 240 4% 20%;
+    --ring: 197 71% 52%;
     --chart-1: 220 70% 50%;
     --chart-2: 160 60% 45%;
     --chart-3: 30 80% 55%;
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
 
-    --sidebar-background: 240 6% 8%; /* Slightly darker than main background e.g. #121214 */
-    --sidebar-foreground: 0 0% 80%; /* Softer white for sidebar text e.g. #CCCCCC */
+    --sidebar-background: 240 6% 8%;
+    --sidebar-foreground: 0 0% 80%;
     --sidebar-primary: 197 71% 52%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 180 100% 35%;
     --sidebar-accent-foreground: 0 0% 98%;
-    --sidebar-border: 240 4% 15%; /* Border for sidebar elements e.g. #242428 */
+    --sidebar-border: 240 4% 15%;
     --sidebar-ring: 197 71% 52%;
   }
 }
@@ -96,14 +84,14 @@ code, pre {
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-body;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif !important;
     min-height: 100vh;
     display: flex;
     flex-direction: column;
   }
 }
 
-/* Custom scrollbar for better aesthetics */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;

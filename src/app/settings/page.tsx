@@ -52,6 +52,7 @@ export default function SettingsPage() {
   const [currentTaxRatePercentage, setCurrentTaxRatePercentage] = useState<string>("");
   const [currentUpiId, setCurrentUpiId] = useState(upiId);
   const [currentCsvMapping, setCurrentCsvMapping] = useState<CsvMapping>(csvMapping);
+  const [newHeaderName, setNewHeaderName] = useState("");
 
   useEffect(() => {
     setCurrentCompanyName(companyName);
@@ -98,12 +99,17 @@ export default function SettingsPage() {
   };
 
   const addMappingRow = () => {
+    if (!newHeaderName.trim()) {
+      toast({ title: "Error", description: "Please enter a CSV header name first.", variant: "destructive" });
+      return;
+    }
     const newRow: MappingEntry = {
       id: uuidv4(),
       field: 'name',
-      header: '',
+      header: newHeaderName.trim(),
     };
     setCurrentCsvMapping(prev => [...prev, newRow]);
+    setNewHeaderName("");
   };
 
   const removeMappingRow = (id: string) => {
@@ -246,19 +252,34 @@ export default function SettingsPage() {
               <Card className="w-full shadow-xl">
                 <CardHeader>
                   <CardTitle className="flex items-center"><FileSpreadsheet className="mr-2 h-6 w-6" /> CSV Mapping</CardTitle>
-                  <CardDescription>Define how your CSV column headers map to POS fields.</CardDescription>
+                  <CardDescription>Enter a CSV header name and click (+) to add a mapping row.</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-6">
+                  <div className="space-y-2">
+                    <Label>New CSV Header Name</Label>
+                    <div className="flex gap-2">
+                      <Input 
+                        placeholder="e.g., product_name, item_sku, etc." 
+                        value={newHeaderName} 
+                        onChange={(e) => setNewHeaderName(e.target.value)} 
+                        onKeyDown={(e) => e.key === 'Enter' && addMappingRow()}
+                      />
+                    </div>
+                  </div>
+
                   <div className="space-y-3">
                     {currentCsvMapping.map((row) => (
                       <div key={row.id} className="flex flex-col sm:flex-row items-start sm:items-center gap-2 bg-muted/20 p-3 rounded-lg animate-in fade-in slide-in-from-top-2">
                         <div className="w-full sm:w-1/3">
+                          <span className="text-sm font-semibold text-primary">{row.header}</span>
+                        </div>
+                        <div className="w-full sm:flex-grow">
                           <Select 
                             value={row.field} 
                             onValueChange={(v) => updateMappingRow(row.id, { field: v as any })}
                           >
                             <SelectTrigger>
-                              <SelectValue placeholder="Internal Field" />
+                              <SelectValue placeholder="Map to Internal Field" />
                             </SelectTrigger>
                             <SelectContent>
                               {INTERNAL_FIELDS.map(f => (
@@ -266,13 +287,6 @@ export default function SettingsPage() {
                               ))}
                             </SelectContent>
                           </Select>
-                        </div>
-                        <div className="w-full sm:flex-grow">
-                          <Input 
-                            placeholder="CSV Column Header Name" 
-                            value={row.header} 
-                            onChange={(e) => updateMappingRow(row.id, { header: e.target.value })} 
-                          />
                         </div>
                         <Button 
                           variant="ghost" 
@@ -293,13 +307,14 @@ export default function SettingsPage() {
                       className="w-full sm:w-auto border-dashed hover:border-primary hover:text-primary transition-all"
                     >
                       <Plus className="mr-2 h-4 w-4" />
-                      Add Another Line
+                      Add Mapping Row
                     </Button>
                   </div>
                 </CardContent>
-                <CardFooter>
-                  <Button onClick={handleSaveCsvMapping} className="ml-auto">
-                    <Save className="mr-2 h-4 w-4" /> Save Mapping
+                <CardFooter className="flex justify-between border-t pt-6">
+                  <p className="text-xs text-muted-foreground italic">Add rows first, then save to apply mapping to your inventory imports.</p>
+                  <Button onClick={handleSaveCsvMapping}>
+                    <Save className="mr-2 h-4 w-4" /> Save All Mappings
                   </Button>
                 </CardFooter>
               </Card>
