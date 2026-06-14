@@ -37,12 +37,13 @@ export interface PendingSale {
 
 export type ThemeSetting = 'light' | 'dark' | 'system';
 
-export interface CsvMapping {
-  name: string;
-  category: string;
-  price: string;
-  itemCode: string;
+export interface MappingEntry {
+  id: string;
+  field: 'name' | 'category' | 'price' | 'itemCode' | 'description';
+  header: string;
 }
+
+export type CsvMapping = MappingEntry[];
 
 export interface PosContextType {
   items: Item[];

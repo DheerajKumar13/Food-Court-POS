@@ -8,14 +8,24 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
-import { Save, Settings, Building, Palette, ReceiptText, SlidersHorizontal, Mail, Clock, FileSpreadsheet } from 'lucide-react';
+import { Save, Settings, Building, Palette, ReceiptText, SlidersHorizontal, Mail, Clock, FileSpreadsheet, Plus, Trash2 } from 'lucide-react';
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
-import type { ThemeSetting, CsvMapping } from '@/types';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { ThemeSetting, CsvMapping, MappingEntry } from '@/types';
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from '@/components/ui/textarea';
+import { v4 as uuidv4 } from 'uuid';
 
 type SettingSection = "companyName" | "appearance" | "billing" | "generalPosSettings" | "csvMapping";
+
+const INTERNAL_FIELDS = [
+  { value: 'name', label: 'Item Name' },
+  { value: 'category', label: 'Category' },
+  { value: 'price', label: 'Price' },
+  { value: 'itemCode', label: 'Item Code/SKU' },
+  { value: 'description', label: 'Description' },
+];
 
 export default function SettingsPage() {
   const { 
@@ -85,6 +95,23 @@ export default function SettingsPage() {
   const handleSaveCsvMapping = () => {
     setCsvMapping(currentCsvMapping);
     toast({ title: "CSV Mapping Saved" });
+  };
+
+  const addMappingRow = () => {
+    const newRow: MappingEntry = {
+      id: uuidv4(),
+      field: 'name',
+      header: '',
+    };
+    setCurrentCsvMapping(prev => [...prev, newRow]);
+  };
+
+  const removeMappingRow = (id: string) => {
+    setCurrentCsvMapping(prev => prev.filter(row => row.id !== id));
+  };
+
+  const updateMappingRow = (id: string, updates: Partial<MappingEntry>) => {
+    setCurrentCsvMapping(prev => prev.map(row => row.id === id ? { ...row, ...updates } : row));
   };
 
   const settingSections: { id: SettingSection; label: string; icon: React.ElementType }[] = [
@@ -219,29 +246,62 @@ export default function SettingsPage() {
               <Card className="w-full shadow-xl">
                 <CardHeader>
                   <CardTitle className="flex items-center"><FileSpreadsheet className="mr-2 h-6 w-6" /> CSV Mapping</CardTitle>
-                  <CardDescription>Define the column headers used in your bulk import CSV files.</CardDescription>
+                  <CardDescription>Define how your CSV column headers map to POS fields.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>Item Name Column</Label>
-                      <Input value={currentCsvMapping.name} onChange={(e) => setCurrentCsvMapping({...currentCsvMapping, name: e.target.value})} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Category Column (ID/Name)</Label>
-                      <Input value={currentCsvMapping.category} onChange={(e) => setCurrentCsvMapping({...currentCsvMapping, category: e.target.value})} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Price Column</Label>
-                      <Input value={currentCsvMapping.price} onChange={(e) => setCurrentCsvMapping({...currentCsvMapping, price: e.target.value})} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Item Code Column</Label>
-                      <Input value={currentCsvMapping.itemCode} onChange={(e) => setCurrentCsvMapping({...currentCsvMapping, itemCode: e.target.value})} />
-                    </div>
+                  <div className="space-y-3">
+                    {currentCsvMapping.map((row) => (
+                      <div key={row.id} className="flex flex-col sm:flex-row items-start sm:items-center gap-2 bg-muted/20 p-3 rounded-lg animate-in fade-in slide-in-from-top-2">
+                        <div className="w-full sm:w-1/3">
+                          <Select 
+                            value={row.field} 
+                            onValueChange={(v) => updateMappingRow(row.id, { field: v as any })}
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Internal Field" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {INTERNAL_FIELDS.map(f => (
+                                <SelectItem key={f.value} value={f.value}>{f.label}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="w-full sm:flex-grow">
+                          <Input 
+                            placeholder="CSV Column Header Name" 
+                            value={row.header} 
+                            onChange={(e) => updateMappingRow(row.id, { header: e.target.value })} 
+                          />
+                        </div>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          onClick={() => removeMappingRow(row.id)}
+                          className="text-destructive hover:bg-destructive/10"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                  
+                  <div className="flex justify-center mt-4">
+                    <Button 
+                      variant="outline" 
+                      onClick={addMappingRow} 
+                      className="w-full sm:w-auto border-dashed hover:border-primary hover:text-primary transition-all"
+                    >
+                      <Plus className="mr-2 h-4 w-4" />
+                      Add Another Line
+                    </Button>
                   </div>
                 </CardContent>
-                <CardFooter><Button onClick={handleSaveCsvMapping} className="ml-auto"><Save className="mr-2 h-4 w-4" /> Save Mapping</Button></CardFooter>
+                <CardFooter>
+                  <Button onClick={handleSaveCsvMapping} className="ml-auto">
+                    <Save className="mr-2 h-4 w-4" /> Save Mapping
+                  </Button>
+                </CardFooter>
               </Card>
             )}
           </div>

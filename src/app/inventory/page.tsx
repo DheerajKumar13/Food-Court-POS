@@ -24,7 +24,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import Link from 'next/link';
-import type { Item } from '@/types';
+import type { Item, MappingEntry } from '@/types';
 
 interface PreviewItem {
   id: string;
@@ -76,12 +76,22 @@ export default function InventoryPage() {
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
+  const getHeaderFromMapping = (field: string): string => {
+    const entry = csvMapping.find(m => m.field === field);
+    return entry?.header || field;
+  };
+
   const processCsvData = (data: any[]) => {
+    const nameHeader = getHeaderFromMapping('name');
+    const categoryHeader = getHeaderFromMapping('category');
+    const priceHeader = getHeaderFromMapping('price');
+    const codeHeader = getHeaderFromMapping('itemCode');
+
     const previewList: PreviewItem[] = data.map((row) => {
-      const name = String(row[csvMapping.name] || "").trim();
-      const categoryId = String(row[csvMapping.category] || "").trim();
-      const priceStr = String(row[csvMapping.price] || "").trim();
-      const itemCode = String(row[csvMapping.itemCode] || "").trim();
+      const name = String(row[nameHeader] || "").trim();
+      const categoryId = String(row[categoryHeader] || "").trim();
+      const priceStr = String(row[priceHeader] || "").trim();
+      const itemCode = String(row[codeHeader] || "").trim();
 
       const validationMessages: string[] = [];
       let isValid = true;

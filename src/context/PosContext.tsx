@@ -1,7 +1,7 @@
 
 "use client";
 
-import type { Item, Category, CartItem, Sale, PosContextType, PendingSale, ThemeSetting, CsvMapping } from '@/types';
+import type { Item, Category, CartItem, Sale, PosContextType, PendingSale, ThemeSetting, CsvMapping, MappingEntry } from '@/types';
 import { MOCK_CATEGORIES, MOCK_ITEMS, MOCK_INITIAL_SALES_HISTORY } from '@/lib/mock-data';
 import React, { createContext, useContext, useState, ReactNode, useCallback, useMemo, useEffect, useRef } from 'react';
 import { useToast } from "@/hooks/use-toast";
@@ -27,12 +27,13 @@ const DEFAULT_COMPANY_ADDRESS = '123 Tech Lane, Innovation City, 45678';
 const DEFAULT_TAX_RATE = 0.08;
 const DEFAULT_UPI_ID = 'your-upi-id@example';
 const DEFAULT_REPORT_TIME = '20:00';
-const DEFAULT_CSV_MAPPING: CsvMapping = {
-  name: 'name',
-  category: 'category_id',
-  price: 'price',
-  itemCode: 'item_code'
-};
+
+const DEFAULT_CSV_MAPPING: CsvMapping = [
+  { id: '1', field: 'name', header: 'name' },
+  { id: '2', field: 'category', header: 'category_id' },
+  { id: '3', field: 'price', header: 'price' },
+  { id: '4', field: 'itemCode', header: 'item_code' }
+];
 
 export const PosProvider = ({ children }: { children: ReactNode }) => {
   const [items, setItems] = useState<Item[]>(MOCK_ITEMS);
