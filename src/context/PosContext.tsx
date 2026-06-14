@@ -212,7 +212,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
   // Handlers
   const login = useCallback((code: string, pass: string) => {
-    if (code === 'Lorven' && pass === 'Lorven') {
+    if (code === 'Lorven' && pass === 'Lorven2020') {
       setIsAuthenticated(true);
       localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, 'lorven-authenticated');
       toast({ title: "Login Successful", description: "Welcome back to LorvenPOS!" });
