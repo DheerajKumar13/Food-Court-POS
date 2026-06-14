@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { usePos } from '@/context/PosContext';
 import { Button } from '@/components/ui/button';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
@@ -9,7 +9,7 @@ import { ShoppingCart, CreditCard, Delete } from 'lucide-react';
 import Link from 'next/link';
 import type { CartItem } from '@/types';
 
-const NumpadButton = ({ children, onClick, className, variant = "outline", disabled }: { children: React.ReactNode, onClick: () => void, className?: string, variant?: "default" | "secondary" | "outline" | "ghost" | "link" | "destructive" | null | undefined, disabled?: boolean }) => (
+const NumpadButton = ({ children, onClick, className, variant = "outline", disabled }: { children: React.ReactNode, onClick: () => void, className?: string, variant?: any, disabled?: boolean }) => (
   <Button
     variant={variant}
     className={`text-base h-10 w-full rounded-lg shadow-sm hover:shadow-md transition-shadow ${className}`}
@@ -27,269 +27,126 @@ export function Cart() {
     updateCartItemQuantity,
     formatCurrency,
     getActiveSaleName,
-    pendingSales,
   } = usePos();
 
-  const [selectedCartItem, setSelectedCartItem] = useState<CartItem | null>(null);
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [numpadInput, setNumpadInput] = useState<string>("");
-  const [activeNumpadAction, setActiveNumpadAction] = useState<'qty' | 'discount'>('qty');
-  const [numpadEntryStarted, setNumpadEntryStarted] = useState<boolean>(false);
-  const prevCartLengthRef = useRef(cart.length);
+  const [activeAction, setActiveAction] = useState<'qty' | 'discount'>('qty');
+  const [entryStarted, setEntryStarted] = useState<boolean>(false);
+  
+  const selectedItem = cart.find(i => i.id === selectedItemId) || null;
 
-
-  // Effect to sync the numpad display with the selected item.
-  // This runs ONLY when the selected item changes.
+  // Sync numpad with selection
   useEffect(() => {
-    if (selectedCartItem && activeNumpadAction === 'qty') {
-      setNumpadInput(selectedCartItem.quantity.toString());
-      // A new selection always resets the entry mode, so the next digit press replaces the quantity.
-      setNumpadEntryStarted(false);
-    } else if (!selectedCartItem) {
+    if (selectedItem && activeAction === 'qty') {
+      setNumpadInput(selectedItem.quantity.toString());
+      setEntryStarted(false);
+    } else if (!selectedItem) {
       setNumpadInput("");
-      setNumpadEntryStarted(false);
+      setEntryStarted(false);
     }
-  }, [selectedCartItem, activeNumpadAction]);
+  }, [selectedItemId, activeAction]);
 
-  // Effect to update the cart quantity based on numpad input.
-  // This runs when the user is actively typing.
+  // Handle auto-selection of last added item
+  const prevCartLength = useRef(cart.length);
   useEffect(() => {
-    // If entry hasn't started, the numpad was just synced. Don't treat this as a user action.
-    if (!numpadEntryStarted || !selectedCartItem) {
-      return;
+    if (cart.length > prevCartLength.current) {
+      setSelectedItemId(cart[cart.length - 1].id);
+    } else if (cart.length === 0) {
+      setSelectedItemId(null);
+    } else if (selectedItemId && !cart.find(i => i.id === selectedItemId)) {
+      setSelectedItemId(cart[cart.length - 1]?.id || null);
     }
+    prevCartLength.current = cart.length;
+  }, [cart, selectedItemId]);
 
-    const currentDisplayValue = numpadInput;
+  const handleNumpadDigit = useCallback((digit: string) => {
+    if (activeAction !== 'qty' || !selectedItemId) return;
 
-    // If input is empty (e.g., from clear button), wait for the next digit. Don't remove the item.
-    if (currentDisplayValue === "") {
-      return;
-    }
-
-    const newQuantity = parseFloat(currentDisplayValue);
-
-    if (isNaN(newQuantity)) {
-      return; // Ignore invalid input
-    }
-    
-    // Only update if the quantity is actually different. This prevents redundant updates.
-    if (selectedCartItem.quantity === newQuantity) {
-      return;
-    }
-
-    if (newQuantity <= 0) {
-      removeFromCart(selectedCartItem.id);
-    } else {
-      updateCartItemQuantity(selectedCartItem.id, newQuantity);
-    }
-  }, [numpadInput, numpadEntryStarted, selectedCartItem, updateCartItemQuantity, removeFromCart]);
-
-
-  // Effect to auto-select or clear selection based on changes in the main cart array.
-  useEffect(() => {
-    const newLength = cart.length;
-    const oldLength = prevCartLengthRef.current;
-    
-    // Case 1: A new, distinct item was added to the cart.
-    if (newLength > oldLength) {
-      const lastItem = cart[cart.length - 1];
-      setSelectedCartItem(lastItem);
-    } else {
-      // Handle other cases: item removal, quantity update, initial load.
-      const currentActualCartItem = selectedCartItem ? cart.find(i => i.id === selectedCartItem.id) : undefined;
-
-      if (selectedCartItem && !currentActualCartItem) {
-        // Case 2: The previously selected item was removed from the cart. Select the new last item.
-        const nextItemToSelect = newLength > 0 ? cart[cart.length - 1] : null;
-        setSelectedCartItem(nextItemToSelect);
-      } else if (!selectedCartItem && newLength > 0) {
-        // Case 3: No item is selected, but the cart is not empty. Select the last item.
-        const lastItem = cart[cart.length - 1];
-        setSelectedCartItem(lastItem);
-      } else if (selectedCartItem && currentActualCartItem) {
-        // Case 4: An item is selected and still exists. Check if its data (e.g., quantity) changed.
-        if (JSON.stringify(currentActualCartItem) !== JSON.stringify(selectedCartItem)) {
-            setSelectedCartItem(currentActualCartItem);
-        }
+    setNumpadInput(prev => {
+      const val = !entryStarted ? digit : prev + digit;
+      if (val.length > 5) return prev;
+      
+      const num = parseFloat(val);
+      if (!isNaN(num)) {
+        updateCartItemQuantity(selectedItemId, num);
       }
-    }
+      return val;
+    });
+    setEntryStarted(true);
+  }, [activeAction, entryStarted, selectedItemId, updateCartItemQuantity]);
 
-    // Update the ref to the current length for the next render cycle.
-    prevCartLengthRef.current = newLength;
-  }, [cart, selectedCartItem]);
-
-
-  const handleItemSelect = (item: CartItem) => {
-    setSelectedCartItem(item);
-    // The useEffect listening to selectedCartItem will handle syncing the numpad.
-  };
-
-  const handleNumpadDigit = (digit: string) => {
-    if (activeNumpadAction === 'qty') {
-      if (digit === '.' && activeNumpadAction === 'qty') return;
-
-      if (!numpadEntryStarted) { 
-        // This is the first digit press for this selection. Replace the current value.
-        setNumpadInput(digit);
-      } else { 
-        // User is continuing to type a number. Append the digit.
-        setNumpadInput(prevNumpadInput => {
-          if (prevNumpadInput === "0" && digit !== ".") return digit; 
-          if (prevNumpadInput.length >= 5) return prevNumpadInput; 
-          return prevNumpadInput + digit;
-        });
-      }
-      // Signal that user interaction with the numpad has begun for this selection.
-      setNumpadEntryStarted(true);
-    }
-  };
-
-  const handleNumpadClearInput = () => {
+  const handleClear = useCallback(() => {
     setNumpadInput("");
-    // Signal that this was a user action, so the empty input is intentional.
-    setNumpadEntryStarted(true); 
-  };
+    setEntryStarted(true);
+  }, []);
 
-  const handleNumpadAction = (action: 'qty' | 'discount') => {
-    setActiveNumpadAction(action);
-    if (action === 'discount') {
-        setNumpadInput(""); 
-        setNumpadEntryStarted(true);
-    }
-    // If action is 'qty', the useEffect for selectedCartItem will handle numpadInput and numpadEntryStarted
-  };
-
-  const handleDeleteSelectedItem = () => {
-    if (selectedCartItem) {
-      removeFromCart(selectedCartItem.id);
-    }
-  };
-
-  const isTrulyEmptyExperience = cart.length === 0 && pendingSales.length <= 1 && (pendingSales[0]?.items.length === 0 || pendingSales.length === 0);
-
-  if (isTrulyEmptyExperience) {
+  if (cart.length === 0) {
     return (
       <div className="p-4 bg-card rounded-lg shadow h-full flex flex-col items-center justify-center text-center">
         <ShoppingCart className="h-16 w-16 text-muted-foreground mb-4" />
-        <h3 className="text-lg font-headline mb-2 text-primary">Your Cart for {getActiveSaleName()} is Empty</h3>
-        <p className="text-sm text-muted-foreground">Add items from the list to get started or manage sales using the tabs above.</p>
+        <h3 className="text-lg font-headline mb-2 text-primary">Cart Empty</h3>
+        <p className="text-sm text-muted-foreground">Select an order and add items to get started.</p>
       </div>
     );
   }
 
   return (
     <div className="p-4 bg-card rounded-lg shadow h-full flex flex-col">
-      {cart.length === 0 && !isTrulyEmptyExperience && (
-        <div className="flex-grow flex flex-col items-center justify-center text-center">
-          <ShoppingCart className="h-16 w-16 text-muted-foreground mb-4" />
-          <h3 className="text-lg font-headline mb-2 text-primary">Cart for {getActiveSaleName()} is Empty</h3>
-          <p className="text-sm text-muted-foreground">Add items from the list to this sale.</p>
-        </div>
-      )}
-
-      {cart.length > 0 && (
-        <>
-          <ScrollArea className="flex-grow min-h-0 mb-3 pr-2">
-            <ul className="space-y-2">
-              {cart.map((item) => (
-                <li key={item.id}>
-                  <Button
-                    variant={selectedCartItem?.id === item.id ? "secondary" : "ghost"}
-                    onClick={() => handleItemSelect(item)}
-                    className="w-full h-auto justify-start p-2 text-left"
-                  >
-                    <div className="flex items-center space-x-2 w-full">
-                      <div className="flex-grow min-w-0">
-                        <p className="font-semibold text-xs truncate" title={item.name}>{item.name}</p>
-                        <p className="text-xs text-muted-foreground">{item.quantity} x {formatCurrency(item.price)}</p>
-                      </div>
-                      <p className="text-sm font-semibold shrink-0">{formatCurrency(item.price * item.quantity)}</p>
-                    </div>
-                  </Button>
-                </li>
-              ))}
-            </ul>
-            <ScrollBar orientation="vertical" />
-          </ScrollArea>
-
-          {selectedCartItem && (
-            <div className="p-3 bg-primary/10 rounded-lg mb-3">
-              <div className="flex justify-between items-center">
-                <h4 className="font-bold text-primary text-sm truncate" title={selectedCartItem.name}>{selectedCartItem.name}</h4>
-                 <input
-                  type="text"
-                  readOnly
-                  value={activeNumpadAction === 'qty' ? numpadInput : ""}
-                  className="bg-transparent text-primary font-bold text-sm text-right w-16 outline-none pointer-events-none"
-                  aria-label="Current quantity input"
-                />
+      <ScrollArea className="flex-grow min-h-0 mb-3 pr-2">
+        <div className="space-y-2">
+          {cart.map((item) => (
+            <Button
+              key={item.id}
+              variant={selectedItemId === item.id ? "secondary" : "ghost"}
+              onClick={() => setSelectedItemId(item.id)}
+              className="w-full h-auto justify-start p-2 text-left border border-transparent data-[state=selected]:border-primary/20"
+              data-state={selectedItemId === item.id ? 'selected' : 'idle'}
+            >
+              <div className="flex items-center space-x-2 w-full">
+                <div className="flex-grow min-w-0">
+                  <p className="font-semibold text-xs truncate">{item.name}</p>
+                  <p className="text-xs text-muted-foreground">{item.quantity} x {formatCurrency(item.price)}</p>
+                </div>
+                <p className="text-sm font-semibold shrink-0">{formatCurrency(item.price * item.quantity)}</p>
               </div>
-            </div>
-          )}
+            </Button>
+          ))}
+        </div>
+        <ScrollBar orientation="vertical" />
+      </ScrollArea>
 
+      {selectedItem && (
+        <>
+          <div className="p-3 bg-primary/10 rounded-lg mb-3 flex justify-between items-center">
+            <h4 className="font-bold text-primary text-sm truncate max-w-[70%]">{selectedItem.name}</h4>
+            <span className="text-primary font-bold text-sm">{numpadInput || "0"}</span>
+          </div>
 
-          {selectedCartItem && (
-            <div className="grid grid-cols-4 gap-1 mb-3">
-              <NumpadButton onClick={() => handleNumpadDigit("1")}>1</NumpadButton>
-              <NumpadButton onClick={() => handleNumpadDigit("2")}>2</NumpadButton>
-              <NumpadButton onClick={() => handleNumpadDigit("3")}>3</NumpadButton>
-              <NumpadButton
-                onClick={() => handleNumpadAction('qty')}
-                variant={activeNumpadAction === 'qty' ? "default" : "outline"}
-                className={activeNumpadAction === 'qty' ? "bg-primary text-primary-foreground" : ""}
-              >
-                Qty
-              </NumpadButton>
-
-              <NumpadButton onClick={() => handleNumpadDigit("4")}>4</NumpadButton>
-              <NumpadButton onClick={() => handleNumpadDigit("5")}>5</NumpadButton>
-              <NumpadButton onClick={() => handleNumpadDigit("6")}>6</NumpadButton>
-              <NumpadButton
-                onClick={() => handleNumpadAction('discount')}
-                variant={activeNumpadAction === 'discount' ? "default" : "outline"}
-                className={activeNumpadAction === 'discount' ? "bg-primary text-primary-foreground" : ""}
-                disabled
-              >
-                %
-              </NumpadButton>
-
-              <NumpadButton onClick={() => handleNumpadDigit("7")}>7</NumpadButton>
-              <NumpadButton onClick={() => handleNumpadDigit("8")}>8</NumpadButton>
-              <NumpadButton onClick={() => handleNumpadDigit("9")}>9</NumpadButton>
-              <NumpadButton
-                onClick={handleDeleteSelectedItem}
-                variant="destructive"
-                className="bg-destructive/80 hover:bg-destructive"
-              >
-                DEL
-              </NumpadButton>
-
-              <NumpadButton onClick={() => { /* Placeholder for +/- */ }} className="bg-muted/50 hover:bg-muted" disabled>+/-</NumpadButton>
-              <NumpadButton onClick={() => handleNumpadDigit("0")}>0</NumpadButton>
-              <NumpadButton onClick={() => handleNumpadDigit(".")} className="bg-muted/50 hover:bg-muted" disabled={activeNumpadAction === 'qty' || activeNumpadAction === 'discount'}>.</NumpadButton>
-              <NumpadButton
-                onClick={handleNumpadClearInput}
-                variant="outline"
-                className="border-destructive text-destructive hover:bg-destructive/10"
-              >
-                <Delete className="h-5 w-5" />
-              </NumpadButton>
-            </div>
-          )}
-          {!selectedCartItem && cart.length > 0 && (
-            <p className="text-center text-muted-foreground my-4">Select an item from the list above to edit.</p>
-          )}
+          <div className="grid grid-cols-4 gap-1 mb-3">
+            {["1", "2", "3"].map(d => <NumpadButton key={d} onClick={() => handleNumpadDigit(d)}>{d}</NumpadButton>)}
+            <NumpadButton onClick={() => setActiveAction('qty')} variant={activeAction === 'qty' ? "default" : "outline"} className={activeAction === 'qty' ? "bg-primary text-primary-foreground" : ""}>Qty</NumpadButton>
+            
+            {["4", "5", "6"].map(d => <NumpadButton key={d} onClick={() => handleNumpadDigit(d)}>{d}</NumpadButton>)}
+            <NumpadButton disabled variant="outline">%</NumpadButton>
+            
+            {["7", "8", "9"].map(d => <NumpadButton key={d} onClick={() => handleNumpadDigit(d)}>{d}</NumpadButton>)}
+            <NumpadButton onClick={() => removeFromCart(selectedItemId)} variant="destructive">DEL</NumpadButton>
+            
+            <NumpadButton disabled variant="outline">+/-</NumpadButton>
+            <NumpadButton onClick={() => handleNumpadDigit("0")}>0</NumpadButton>
+            <NumpadButton disabled variant="outline">.</NumpadButton>
+            <NumpadButton onClick={handleClear} variant="outline" className="text-destructive"><Delete className="h-5 w-5" /></NumpadButton>
+          </div>
         </>
       )}
 
-      <div className="mt-auto">
-        <Button size="lg" className="w-full font-semibold" asChild>
-          <Link href="/payment" className={cart.length === 0 ? "pointer-events-none opacity-50" : ""}>
-            <CreditCard className="mr-2 h-5 w-5" />
-            Payment
-          </Link>
-        </Button>
-      </div>
+      <Button size="lg" className="w-full font-semibold mt-auto" asChild>
+        <Link href="/payment">
+          <CreditCard className="mr-2 h-5 w-5" />
+          Checkout ({getActiveSaleName()})
+        </Link>
+      </Button>
     </div>
   );
 }
-
