@@ -24,6 +24,9 @@ const STORAGE_KEYS = {
   UPI_ID: 'lorvenPosUpiId',
   IS_TOKEN_SYSTEM_ENABLED: 'lorvenPosIsTokenSystemEnabled',
   CSV_MAPPING: 'lorvenPosCsvMapping',
+  ITEMS: 'lorvenPosItems',
+  CATEGORIES: 'lorvenPosCategories',
+  SALES_HISTORY: 'lorvenPosSalesHistory',
 };
 
 const DEFAULTS = {
@@ -47,13 +50,15 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [isAuthLoading, setIsAuthLoading] = useState<boolean>(true);
 
-  // Other State initialization
+  // Core Data State
   const [items, setItems] = useState<Item[]>(MOCK_ITEMS);
   const [categories, setCategories] = useState<Category[]>(MOCK_CATEGORIES);
   const [salesHistory, setSalesHistory] = useState<Sale[]>(MOCK_INITIAL_SALES_HISTORY);
+  
   const [selectedCategory, setSelectedCategoryState] = useState<string | null>(null);
   const [hasActiveCategorySelection, setHasActiveCategorySelection] = useState<boolean>(false);
 
+  // Settings State
   const [companyName, setCompanyNameState] = useState<string>(DEFAULTS.COMPANY_NAME);
   const [companyAddress, setCompanyAddressState] = useState<string>(DEFAULTS.COMPANY_ADDRESS);
   const [companyPhone, setCompanyPhoneState] = useState<string>(DEFAULTS.COMPANY_PHONE);
@@ -71,7 +76,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const lastReportTriggeredRef = useRef<string | null>(null);
   const saleNameCounterRef = useRef(101); 
 
-  // Initialize pending sales once
+  // Pending Sales (Tab System)
   const [pendingSales, setPendingSales] = useState<PendingSale[]>(() => {
     const initialSaleId = `SALE-${uuidv4().substring(0, 8).toUpperCase()}`;
     return [{ id: initialSaleId, name: "Order 100", items: [], createdAt: new Date().toISOString() }];
@@ -91,7 +96,15 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     try {
       const storedAuth = load(STORAGE_KEYS.AUTH_TOKEN);
       if (storedAuth === 'lorven-authenticated') setIsAuthenticated(true);
-      setIsAuthLoading(false);
+      
+      const storedItems = load(STORAGE_KEYS.ITEMS);
+      if (storedItems) setItems(JSON.parse(storedItems));
+
+      const storedCategories = load(STORAGE_KEYS.CATEGORIES);
+      if (storedCategories) setCategories(JSON.parse(storedCategories));
+
+      const storedSalesHistory = load(STORAGE_KEYS.SALES_HISTORY);
+      if (storedSalesHistory) setSalesHistory(JSON.parse(storedSalesHistory));
 
       const storedName = load(STORAGE_KEYS.COMPANY_NAME);
       if (storedName) setCompanyNameState(storedName);
@@ -128,11 +141,26 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
       const storedCsvMapping = load(STORAGE_KEYS.CSV_MAPPING);
       if (storedCsvMapping) setCsvMappingState(JSON.parse(storedCsvMapping));
+      
+      setIsAuthLoading(false);
     } catch (e) {
       console.warn("Failed to load settings from storage", e);
       setIsAuthLoading(false);
     }
   }, []);
+
+  // Save Core Data to LocalStorage when changed
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.ITEMS, JSON.stringify(items));
+  }, [items]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(categories));
+  }, [categories]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.SALES_HISTORY, JSON.stringify(salesHistory));
+  }, [salesHistory]);
 
   // Theme Management
   useEffect(() => {
@@ -157,7 +185,6 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
     const checkReportTime = () => {
       const now = new Date();
-      // Format current time in IST for comparison
       const istTime = now.toLocaleTimeString('en-GB', { 
         timeZone: 'Asia/Kolkata', 
         hour12: false, 
@@ -169,9 +196,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
         timeZone: 'Asia/Kolkata' 
       });
 
-      // If scheduled time reached and hasn't triggered today yet
       if (istTime === dailyReportTime && lastReportTriggeredRef.current !== istDate) {
-        // Calculate today's sales stats in IST
         const todaySales = salesHistory.filter(sale => {
           const saleDate = new Date(sale.date);
           const saleIstDate = saleDate.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' });
@@ -190,7 +215,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
             companyName
           }).then(res => {
             if (res.success) {
-              toast({ title: "Daily Report Sent (Simulated)", description: res.message });
+              toast({ title: "Daily Report Sent", description: res.message });
               lastReportTriggeredRef.current = istDate;
             }
           }).catch(err => {
@@ -200,7 +225,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
       }
     };
 
-    const intervalId = setInterval(checkReportTime, 30000); // Check every 30 seconds
+    const intervalId = setInterval(checkReportTime, 30000); 
     return () => clearInterval(intervalId);
   }, [isDailyReportEnabled, dailyReportTime, salesHistory, reportEmails, companyName, toast]);
 
