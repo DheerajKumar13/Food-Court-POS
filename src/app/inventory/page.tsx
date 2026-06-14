@@ -13,7 +13,7 @@ import { usePos } from '@/context/PosContext';
 import { 
   PlusCircle, Search, Trash2, List, UploadCloud, 
   FileSpreadsheet, CheckCircle, PackageSearch, XSquare, 
-  CheckSquare, Tags, Boxes, Edit3, AlertCircle, Info
+  CheckSquare, Tags, Boxes, Edit3, AlertCircle, Info, ImageIcon
 } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import Papa from 'papaparse';
@@ -26,11 +26,12 @@ import { Separator } from '@/components/ui/separator';
 import Link from 'next/link';
 import type { Item, MappingEntry } from '@/types';
 import { cn } from '@/lib/utils';
+import Image from 'next/image';
 
 interface PreviewItem {
   id: string;
   name: string;
-  categoryId: string; // This will hold the raw string if not found
+  categoryId: string;
   categoryName?: string;
   isNewCategory: boolean;
   priceRaw: string;
@@ -67,7 +68,7 @@ export default function InventoryPage() {
       header: true,
       skipEmptyLines: true,
       complete: (results) => {
-        if (results.data.length === 0) {
+        if (!results.data || results.data.length === 0) {
           toast({ variant: "destructive", title: "Empty File", description: "The CSV file contains no data." });
           return;
         }
@@ -144,6 +145,7 @@ export default function InventoryPage() {
         validationMessages,
       };
     });
+    
     setItemsToPreview(previewList);
     setIsPreviewDialogOpen(true);
   };
@@ -280,6 +282,15 @@ export default function InventoryPage() {
                         {isSelectModeActive && (
                           <Checkbox checked={selectedItemIds.has(item.id)} onCheckedChange={(c) => handleItemSelectionChange(item.id, !!c)} />
                         )}
+                        <div className="h-10 w-10 rounded bg-muted flex-shrink-0 relative overflow-hidden border">
+                          {item.imageUrl ? (
+                            <Image src={item.imageUrl} alt={item.name} fill className="object-cover" />
+                          ) : (
+                            <div className="h-full w-full flex items-center justify-center text-muted-foreground/40">
+                              <ImageIcon className="h-4 w-4" />
+                            </div>
+                          )}
+                        </div>
                         <div className="flex-grow min-w-0">
                           <p className="font-semibold truncate">{item.name}</p>
                           <p className="text-xs text-muted-foreground font-code">{item.itemCode || 'No Code'}</p>

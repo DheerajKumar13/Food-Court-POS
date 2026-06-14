@@ -2,10 +2,10 @@
 "use client";
 
 import { usePos } from '@/context/PosContext';
-// ItemCard is no longer used here, replaced by inline list item structure
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Button } from '@/components/ui/button';
-import { PlusCircle, Inbox, Tag } from 'lucide-react';
+import { PlusCircle, Inbox, Tag, ImageIcon } from 'lucide-react';
+import Image from 'next/image';
 
 export function ItemDisplay() {
   const { items, selectedCategory, hasActiveCategorySelection, addToCart, formatCurrency } = usePos();
@@ -34,25 +34,54 @@ export function ItemDisplay() {
     );
   }
 
+  const getImageHint = (itemName: string) => {
+    if (itemName.toLowerCase().includes('laptop')) return 'laptop computer';
+    if (itemName.toLowerCase().includes('phone')) return 'smartphone device';
+    if (itemName.toLowerCase().includes('mouse')) return 'computer mouse';
+    if (itemName.toLowerCase().includes('shirt')) return 'tshirt apparel';
+    if (itemName.toLowerCase().includes('shoes')) return 'shoes footwear';
+    if (itemName.toLowerCase().includes('coffee')) return 'coffee cup';
+    if (itemName.toLowerCase().includes('pizza')) return 'pizza food';
+    if (itemName.toLowerCase().includes('book') || itemName.toLowerCase().includes('novel')) return 'book pages';
+    return 'product item';
+  }
+
   return (
-    <ScrollArea className="h-full p-1"> {/* Changed height to h-full */}
+    <ScrollArea className="h-full p-1">
       <div className="space-y-3 p-4">
         {filteredItems.map((item) => (
           <div 
             key={item.id} 
-            className="flex items-center justify-between p-4 bg-card rounded-lg shadow-sm hover:shadow-md transition-shadow"
+            className="flex items-center justify-between p-4 bg-card rounded-lg shadow-sm hover:shadow-md transition-shadow group"
           >
-            <div className="flex-grow min-w-0">
-              <p className="font-semibold text-card-foreground truncate" title={item.name}>{item.name}</p>
-              <p className="text-sm text-primary">
-                {formatCurrency(item.price)}
-              </p>
+            <div className="flex items-center space-x-4 flex-grow min-w-0">
+              <div className="h-12 w-12 rounded-md bg-muted overflow-hidden relative flex-shrink-0 border">
+                {item.imageUrl ? (
+                  <Image 
+                    src={item.imageUrl} 
+                    alt={item.name} 
+                    fill 
+                    className="object-cover"
+                    data-ai-hint={getImageHint(item.name)}
+                  />
+                ) : (
+                  <div className="h-full w-full flex items-center justify-center text-muted-foreground/40">
+                    <ImageIcon className="h-6 w-6" />
+                  </div>
+                )}
+              </div>
+              <div className="flex-grow min-w-0">
+                <p className="font-semibold text-card-foreground truncate" title={item.name}>{item.name}</p>
+                <p className="text-sm text-primary font-medium">
+                  {formatCurrency(item.price)}
+                </p>
+              </div>
             </div>
             <Button 
               size="sm" 
               variant="outline" 
               onClick={() => addToCart(item, 1)} 
-              className="ml-4 shrink-0"
+              className="ml-4 shrink-0 hover:bg-primary hover:text-primary-foreground transition-colors"
               aria-label={`Add ${item.name} to cart`}
             >
               <PlusCircle className="h-4 w-4 mr-2" />
