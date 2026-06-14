@@ -224,11 +224,13 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
   const formatCurrency = (amount: number): string => {
     const safeAmount = (typeof amount === 'number' && !isNaN(amount)) ? amount : 0;
-    const formattedAmount = safeAmount.toLocaleString('en-IN', {
+    // Forcing INR locale and style to ensure the ₹ symbol is displayed
+    return safeAmount.toLocaleString('en-IN', {
+      style: 'currency',
+      currency: 'INR',
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
-    return `₹${formattedAmount}`;
   };
 
   const historicalSalesDataString = useMemo(() => {
