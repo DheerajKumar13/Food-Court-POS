@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { AppHeader } from '@/components/pos/AppHeader';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -22,7 +22,8 @@ import {
   Minus,
   MessageCircle,
   Phone,
-  StickyNote
+  StickyNote,
+  User
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -55,6 +56,14 @@ export default function NeededGoodsPage() {
   });
   
   const [recipientPhone, setRecipientPhone] = useState("");
+  const [senderPhone, setSenderPhone] = useState("");
+
+  // Sync sender phone with company phone initially
+  useEffect(() => {
+    if (companyPhone) {
+      setSenderPhone(companyPhone);
+    }
+  }, [companyPhone]);
 
   const handleUpaharQuantityChange = (itemName: string, change: number) => {
     setUpaharItems(prev => prev.map(item => 
@@ -116,7 +125,8 @@ export default function NeededGoodsPage() {
       itemLines = note;
     }
 
-    const message = `Hi, this is ${companyName}.\n\nWe need following items for ${activeTab}:\n\n${itemLines}\n\nThank you.`;
+    const senderContact = senderPhone ? ` (Contact: ${senderPhone})` : "";
+    const message = `Hi, this is ${companyName}${senderContact}.\n\nWe need following items for ${activeTab}:\n\n${itemLines}\n\nThank you.`;
     
     const encodedMessage = encodeURIComponent(message);
     const whatsappUrl = `https://wa.me/${recipientPhone.replace(/\D/g, '')}?text=${encodedMessage}`;
@@ -177,7 +187,7 @@ export default function NeededGoodsPage() {
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm font-headline flex items-center text-accent">
                   <Phone className="mr-2 h-4 w-4" />
-                  Sender Info
+                  Sender Info (Default)
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -265,25 +275,43 @@ export default function NeededGoodsPage() {
               <Separator />
               
               <CardFooter className="p-6 bg-muted/5">
-                <div className="w-full flex flex-col sm:flex-row gap-4 items-end">
-                  <div className="flex-grow space-y-2 w-full">
-                    <Label htmlFor="target-phone" className="text-sm font-bold flex items-center">
-                      <MessageCircle className="mr-2 h-4 w-4 text-primary" />
-                      Recipient WhatsApp Number
-                    </Label>
-                    <div className="relative">
-                      <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input 
-                        id="target-phone"
-                        placeholder="Enter phone number (e.g. 919876543210)" 
-                        className="pl-10 h-12"
-                        value={recipientPhone}
-                        onChange={(e) => setRecipientPhone(e.target.value)}
-                      />
+                <div className="w-full flex flex-col sm:flex-row gap-6 items-end">
+                  <div className="flex-grow grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
+                    <div className="space-y-2">
+                      <Label htmlFor="sender-phone" className="text-sm font-bold flex items-center">
+                        <User className="mr-2 h-4 w-4 text-accent" />
+                        Sender Phone Number
+                      </Label>
+                      <div className="relative">
+                        <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input 
+                          id="sender-phone"
+                          placeholder="Your number (e.g. 919876543210)" 
+                          className="pl-10 h-12"
+                          value={senderPhone}
+                          onChange={(e) => setSenderPhone(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="target-phone" className="text-sm font-bold flex items-center">
+                        <MessageCircle className="mr-2 h-4 w-4 text-primary" />
+                        Recipient WhatsApp Number
+                      </Label>
+                      <div className="relative">
+                        <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input 
+                          id="target-phone"
+                          placeholder="Recipient number (e.g. 919876543210)" 
+                          className="pl-10 h-12"
+                          value={recipientPhone}
+                          onChange={(e) => setRecipientPhone(e.target.value)}
+                        />
+                      </div>
                     </div>
                   </div>
                   <Button 
-                    className="h-12 px-8 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-lg shadow-lg w-full sm:w-auto"
+                    className="h-12 px-8 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-lg shadow-lg w-full sm:w-auto flex-shrink-0"
                     onClick={handleSendToWhatsApp}
                   >
                     <Send className="mr-2 h-5 w-5" />
