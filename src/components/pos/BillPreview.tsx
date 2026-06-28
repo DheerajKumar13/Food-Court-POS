@@ -2,11 +2,9 @@
 "use client";
 
 import { usePos } from '@/context/PosContext';
-import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Separator } from '@/components/ui/separator';
-import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { Printer, Hash } from 'lucide-react';
+import { Printer } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import QRCode from 'qrcode';
 
@@ -19,7 +17,6 @@ export function BillPreview() {
   
   const itemsToDisplay = cart; 
   const activeSaleDisplayName = getActiveSaleName(); 
-  const currentSaleDisplayId = activeSaleDisplayName; 
 
   const subtotal = itemsToDisplay.reduce((sum, item) => sum + item.price * item.quantity, 0);
   
@@ -30,11 +27,14 @@ export function BillPreview() {
   const totalAmount = subtotal + taxAmount;
 
   useEffect(() => {
-    // Set formatted IST date on client mount
-    setCurrentISTDate(new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }));
+    setCurrentISTDate(new Date().toLocaleString('en-IN', { 
+      timeZone: 'Asia/Kolkata',
+      dateStyle: 'medium',
+      timeStyle: 'short'
+    }));
 
     if (totalAmount > 0 && upiId && upiId !== DEFAULT_UPI_ID_PLACEHOLDER) {
-      const upiUrl = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(companyName)}&am=${totalAmount.toFixed(2)}&cu=INR&tn=Order%20${encodeURIComponent(currentSaleDisplayId)}`;
+      const upiUrl = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(companyName)}&am=${totalAmount.toFixed(2)}&cu=INR&tn=Order%20${encodeURIComponent(activeSaleDisplayName)}`;
 
       QRCode.toDataURL(upiUrl, { width: 128, margin: 1 })
         .then(setQrCodeUrl)
@@ -45,17 +45,16 @@ export function BillPreview() {
     } else {
         setQrCodeUrl(null);
     }
-  }, [totalAmount, formatCurrency, upiId, companyName, currentSaleDisplayId]);
-
+  }, [totalAmount, upiId, companyName, activeSaleDisplayName]);
 
   if (itemsToDisplay.length === 0) {
     return (
       <Card className="w-full max-w-lg mx-auto">
         <CardHeader>
-          <CardTitle className="text-center text-primary">No Items in Order {activeSaleDisplayName}</CardTitle>
+          <div className="text-center text-primary font-bold">No Items in Order {activeSaleDisplayName}</div>
         </CardHeader>
         <CardContent>
-          <p className="text-center text-muted-foreground">Your current order is empty. Add items to preview the bill.</p>
+          <p className="text-center text-muted-foreground text-sm">Your current order is empty.</p>
         </CardContent>
       </Card>
     );
@@ -63,181 +62,154 @@ export function BillPreview() {
   
   return (
     <Card className="w-full max-w-2xl mx-auto shadow-2xl print-container">
-      <CardHeader className="text-center bg-muted/20 p-6 print:bg-white">
-        <div className="flex items-center justify-center mb-2">
-          <Printer className="h-10 w-10 text-primary mr-3" />
-           <h1 className="text-3xl font-headline font-bold text-primary">{companyName}</h1>
+      <CardHeader className="text-center p-4 print:p-2 print:bg-white border-b-0">
+        <div className="flex items-center justify-center mb-0">
+          <Printer className="h-8 w-8 text-primary mr-2 print:hidden" />
+           <h1 className="text-2xl font-headline font-bold text-primary print:text-black">{companyName}</h1>
         </div>
-        <p className="text-sm text-muted-foreground whitespace-pre-line">{companyAddress}</p>
-        <p className="text-sm text-muted-foreground mt-2">Order: {activeSaleDisplayName}</p>
-        <p className="text-xs text-muted-foreground mt-1">Date: {currentISTDate} (IST)</p>
-        <p className="text-xs text-muted-foreground">Order ID (Ref): {currentSaleDisplayId}</p>
+        <p className="text-sm text-muted-foreground whitespace-pre-line print:text-[8pt] print:text-black print:leading-tight">{companyAddress}</p>
+        <div className="mt-1 text-sm text-muted-foreground print:text-[8pt] print:text-black">
+          <p>Order: {activeSaleDisplayName}</p>
+          <p>Date: {currentISTDate}</p>
+        </div>
       </CardHeader>
-      <CardContent className="p-6">
-        <ScrollArea className="h-[300px] mb-4 pr-3 scroll-area-for-print">
-          <Table>
+      
+      <CardContent className="p-4 print:p-0">
+        <div className="print-table-wrapper">
+          <Table className="print-table">
             <TableHeader>
-              <TableRow>
-                <TableHead className="item-col">Item</TableHead>
-                <TableHead className="text-center qty-col">Qty</TableHead>
-                <TableHead className="text-right price-col">Price</TableHead>
-                <TableHead className="text-right total-col">Total</TableHead>
+              <TableRow className="print:border-y print:border-dashed print:border-black">
+                <TableHead className="col-item print:text-black">Item</TableHead>
+                <TableHead className="text-center col-qty print:text-black">Qty</TableHead>
+                <TableHead className="text-right col-price print:text-black">Price</TableHead>
+                <TableHead className="text-right col-total print:text-black">Total</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {itemsToDisplay.map((item) => (
-                <TableRow key={item.id} className="hover:bg-muted/10">
-                  <TableCell>
-                    <span className="font-medium">{item.name}</span>
-                    {item.itemCode && <div className="text-xs text-muted-foreground font-code flex items-center"><Hash size={12} className="mr-1"/>{item.itemCode}</div>}
+                <TableRow key={item.id} className="hover:bg-muted/10 border-b-0">
+                  <TableCell className="col-item print:py-1">
+                    <div className="flex flex-col">
+                      <span className="font-medium print:text-[9pt] leading-tight print:text-black">{item.name}</span>
+                      {item.itemCode && <span className="text-[10px] print:text-[7pt] text-muted-foreground font-code print:text-black whitespace-nowrap"># {item.itemCode}</span>}
+                    </div>
                   </TableCell>
-                  <TableCell className="text-center">{item.quantity}</TableCell>
-                  <TableCell className="text-right">{formatCurrency(item.price)}</TableCell>
-                  <TableCell className="text-right font-semibold">{formatCurrency(item.price * item.quantity)}</TableCell>
+                  <TableCell className="text-center col-qty print:py-1 print:text-[9pt] print:text-black">
+                    <span className="num-font">{item.quantity}</span>
+                  </TableCell>
+                  <TableCell className="text-right col-price print:py-1 print:text-[9pt] print:text-black">
+                    <span className="num-font">{formatCurrency(item.price)}</span>
+                  </TableCell>
+                  <TableCell className="text-right col-total print:py-1 font-semibold print:text-[9pt] print:text-black">
+                    <span className="num-font">{formatCurrency(item.price * item.quantity)}</span>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
-          <ScrollBar orientation="vertical" />
-        </ScrollArea>
-        <Separator className="my-4" />
-        <div className="space-y-1 text-sm totals-section">
+        </div>
+        
+        <div className="space-y-1 text-sm totals-section print:mt-1 print:pt-1 print:border-t print:border-dashed print:border-black print:text-black">
           {isTaxEnabled && (
-            <div className="flex justify-between">
+            <div className="flex justify-between print:text-[8pt] print:px-1">
               <span>Subtotal:</span>
-              <span>{formatCurrency(subtotal)}</span>
+              <span className="num-font">{formatCurrency(subtotal)}</span>
             </div>
           )}
           {isTaxEnabled && (
-            <div className="flex justify-between">
-              <span>Tax ({ (taxRate * 100).toFixed(2) }%):</span>
-              <span>{formatCurrency(taxAmount)}</span>
+            <div className="flex justify-between print:text-[8pt] print:px-1">
+              <span>Tax ({(taxRate * 100).toFixed(2)}%):</span>
+              <span className="num-font">{formatCurrency(taxAmount)}</span>
             </div>
           )}
-          <Separator className="my-2" />
-          <div className="flex justify-between font-bold text-lg text-primary">
+          <div className="flex justify-between font-bold text-lg text-primary total-amount-row print:text-[11pt] print:mt-1 print:pt-1 print:border-t print:border-black print:text-black print:px-1">
             <span>Total Amount:</span>
-            <span>{formatCurrency(totalAmount)}</span>
+            <span className="num-font">{formatCurrency(totalAmount)}</span>
           </div>
         </div>
       </CardContent>
-      <CardFooter className="flex flex-col items-center justify-center text-xs text-muted-foreground p-6 border-t print-footer">
+      
+      <CardFooter className="flex flex-col items-center justify-center text-xs text-muted-foreground p-4 print:p-2 border-t print:border-dashed print:border-black print-footer print:text-black">
         {qrCodeUrl && (
-          <div className="mb-4 qr-code-container text-center">
-            <img src={qrCodeUrl} alt="UPI Payment QR Code" className="mx-auto" />
-            <p className="mt-1">Scan to Pay</p>
+          <div className="mb-1 qr-code-container text-center">
+            <img src={qrCodeUrl} alt="Scan to Pay" className="mx-auto h-20 w-20" />
+            <p className="mt-1 print:text-[7pt] print:font-bold">Scan to Pay UPI</p>
           </div>
         )}
-        Thank you for your purchase!
+        <p className="print:text-[8pt] font-medium">Thank you for your purchase!</p>
       </CardFooter>
+
       <style jsx global>{`
         @media print {
           body {
             background: #fff !important;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-          }
-          @page {
-            size: 80mm;
-            margin: 0;
-          }
-          .print-container {
-            width: 76mm !important;
-            min-height: 100vh;
-            padding: 2mm !important;
-            font-family: 'Courier New', monospace !important;
-            font-size: 9pt !important;
-            color: #000 !important;
-            box-shadow: none !important;
-            border: none !important;
-            background: #fff !important;
-          }
-          .print-container .scroll-area-for-print,
-          .print-container .scroll-area-for-print > div[data-radix-scroll-area-viewport] {
-            height: auto !important;
-            overflow: visible !important;
-          }
-          .print-container [class*="ScrollBar"] {
-            display: none !important;
-          }
-          .print-container .CardHeader {
-             text-align: center !important;
-             padding: 0 0 10px 0 !important;
-             border-bottom: 1px dashed #000 !important;
-             background: #fff !important;
-          }
-          .print-container .CardHeader .flex {
-              justify-content: center !important;
-          }
-          .print-container h1 {
-            font-size: 14pt !important;
-            font-weight: 700 !important;
             margin: 0 !important;
             padding: 0 !important;
           }
-          .print-container p {
-              margin: 1px 0 !important;
-              font-size: 8pt !important;
+          @page {
+            size: 80mm auto;
+            margin: 0;
           }
-          .print-container .text-muted-foreground {
-              color: #333 !important;
+          .print-container {
+            width: 76mm !important; 
+            margin: 0 auto !important;
+            padding: 0 2% !important; /* 2% side margins as requested */
+            box-shadow: none !important;
+            border: none !important;
+            background: #fff !important;
+            color: #000 !important;
+            box-sizing: border-box !important;
+            min-height: auto !important;
           }
-          .print-container .item-col { width: 45%; text-align: left; padding-right: 5px; }
-          .print-container .qty-col { width: 10%; text-align: center; }
-          .print-container .price-col { width: 20%; text-align: right; }
-          .print-container .total-col { width: 25%; text-align: right; }
-          .print-container .font-code { font-size: 7pt !important; }
-          .print-container table {
+          
+          .num-font {
+            font-family: 'Inter', 'Arial', sans-serif !important;
+            white-space: nowrap !important;
+            font-variant-numeric: tabular-nums;
+          }
+
+          .print-table {
             width: 100% !important;
             border-collapse: collapse !important;
-            margin-top: 10px !important;
+            table-layout: fixed !important; 
           }
+
+          /* Dedicated spaces for each column to prevent overlapping */
+          .col-item { width: 38% !important; text-align: left !important; }
+          .col-qty  { width: 10% !important; text-align: center !important; }
+          .col-price { width: 26% !important; text-align: right !important; padding-left: 2px !important; }
+          .col-total { width: 26% !important; text-align: right !important; padding-left: 2px !important; }
+          
           .print-container th, .print-container td {
-            padding: 3px 1px !important;
-            font-size: 9pt !important;
+            padding: 2px 0 !important;
+            border: none !important;
             vertical-align: top !important;
-            word-break: break-all;
+            overflow: visible !important;
           }
-          .print-container thead tr {
-            border-top: 1px dashed #000 !important;
-            border-bottom: 1px dashed #000 !important;
+
+          .print-container h1 { 
+            font-size: 14pt !important; 
+            line-height: 1; 
+            margin-bottom: 2px;
+            font-family: 'Playfair Display', serif !important;
           }
-          .print-container .totals-section {
-            margin-top: 10px !important;
-            padding-top: 5px !important;
-            border-top: 1px dashed #000 !important;
+
+          .total-amount-row {
+            font-family: 'Playfair Display', serif !important;
           }
-           .print-container .totals-section .font-bold {
-              font-size: 11pt !important;
-           }
-          .print-container .print-footer {
-              text-align: center !important;
-              margin-top: 15px !important;
-              padding-top: 5px !important;
-              font-size: 8pt !important;
-              border-top: 1px dashed #000 !important;
+
+          .print-container p { margin: 0 !important; line-height: 1.1; }
+          .print-container .qr-code-container img { width: 48px !important; height: 48px !important; }
+          
+          .print-container [class*="Separator"], 
+          button, 
+          .Printer,
+          [role="separator"] { 
+            display: none !important; 
           }
-          .print-container .qr-code-container img {
-            width: 96px !important;
-            height: 96px !important;
-            display: block;
-            margin: 0 auto;
-          }
-          .print-container,
-          .print-container [class*="Card"], 
-          .print-container .hover\\:bg-muted\\/10:hover {
-            background-color: #fff !important;
-          }
-          .print-container [class*="Card"] {
-              border: none !important; 
-              box-shadow: none !important; 
-              border-radius: 0 !important; 
-              padding: 0 !important;
-          }
-          .print-container [class*="CardContent"] { padding: 0 !important; }
-          .print-container [class*="CardFooter"] { padding: 0 !important; }
-          .print-container hr, .print-container [class*="Separator"] { display: none !important; }
-          .print-container [class*="text-primary"] { color: #000 !important; }
+          
+          .print-table-wrapper { width: 100% !important; overflow: hidden !important; }
+          .totals-section { width: 100% !important; margin-top: 4px; }
         }
       `}</style>
     </Card>

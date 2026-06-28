@@ -519,7 +519,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
   const formatCurrency = useCallback((amount: number): string => {
     const safeAmount = (typeof amount === 'number' && !isNaN(amount)) ? amount : 0;
-    return `\u20B9${safeAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    return `₹${safeAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   }, []);
 
   const historicalSalesDataString = useMemo(() => {

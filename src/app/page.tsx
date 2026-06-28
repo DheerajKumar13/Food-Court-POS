@@ -23,8 +23,8 @@ export default function PosPage() {
 
           {/* CategorySelector and ItemDisplay on the right (9/12 width) */}
           <div className="md:col-span-9 flex flex-col md:flex-row gap-6 h-full overflow-hidden min-h-0">
-            {/* CategorySelector uses a smaller fixed width instead of percentage */}
-            <div className="w-full md:w-44 flex-shrink-0 h-full min-h-0"> 
+            {/* CategorySelector now uses a larger fixed width for better visibility */}
+            <div className="w-full md:w-64 flex-shrink-0 h-full min-h-0"> 
               <CategorySelector />
             </div>
             
