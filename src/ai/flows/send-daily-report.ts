@@ -17,6 +17,8 @@ const SendDailyReportInputSchema = z.object({
   totalRevenue: z.number().describe('The total revenue for the day.'),
   salesCount: z.number().describe('The total number of sales for the day.'),
   companyName: z.string().describe('The name of the company.'),
+  fromEmail: z.string().email().optional().describe('The custom company email to send FROM.'),
+  apiKey: z.string().optional().describe('Optional custom Resend API Key provided by the user.'),
 });
 export type SendDailyReportInput = z.infer<typeof SendDailyReportInputSchema>;
 
@@ -45,7 +47,8 @@ const sendDailyReportFlow = ai.defineFlow(
     outputSchema: SendDailyReportOutputSchema,
   },
   async input => {
-    const apiKey = process.env.RESEND_API_KEY;
+    // Priority: Custom API Key provided via UI > Environment Variable
+    const apiKey = input.apiKey || process.env.RESEND_API_KEY;
     const resend = apiKey ? new Resend(apiKey) : null;
 
     const timestamp = new Date().toLocaleString('en-IN', { 
@@ -55,16 +58,22 @@ const sendDailyReportFlow = ai.defineFlow(
     });
     
     if (!resend) {
-      console.warn('RESEND_API_KEY is missing. Falling back to simulation.');
+      console.warn('No Resend API Key found (custom or env). Falling back to simulation.');
       return {
         success: true,
-        message: `Report simulated for ${input.companyName}. Add RESEND_API_KEY to your .env for real emails.`,
+        message: `Report simulated for ${input.companyName}. Please configure Resend API Key in settings for real emails.`,
       };
     }
 
+    // Default to a safe onboarding email if no company email is provided
+    // Note: Resend requires the 'from' domain to be verified for custom addresses.
+    const fromAddress = input.fromEmail 
+      ? `${input.companyName} <${input.fromEmail}>` 
+      : 'LorvenPOS Reports <onboarding@resend.dev>';
+
     try {
       const { data, error } = await resend.emails.send({
-        from: 'LorvenPOS Reports <onboarding@resend.dev>',
+        from: fromAddress,
         to: input.emails,
         subject: `Daily Sales Report - ${input.companyName} (${timestamp})`,
         html: `
@@ -99,12 +108,12 @@ const sendDailyReportFlow = ai.defineFlow(
 
       return {
         success: true,
-        message: `Daily report for ${input.companyName} successfully sent. ID: ${data?.id}`,
+        message: `Daily report for ${input.companyName} successfully sent via ${fromAddress}. ID: ${data?.id}`,
       };
     } catch (err: any) {
       console.error('Failed to send email via Resend:', err);
       const isUnverifiedError = err.message?.toLowerCase().includes('unverified') || err.message?.toLowerCase().includes('restriction');
-      const extraInfo = isUnverifiedError ? " Note: If using 'onboarding@resend.dev', you can only send to your own registered Resend email." : "";
+      const extraInfo = isUnverifiedError ? " Note: Ensure your 'from' email domain is verified in your Resend dashboard." : "";
       
       return {
         success: false,

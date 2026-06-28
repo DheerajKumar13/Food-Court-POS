@@ -12,7 +12,7 @@ import { useEffect } from 'react';
 
 
 export default function PaymentPage() {
-  const { completeSale, cart, formatCurrency, getActiveSaleName } = usePos();
+  const { completeSale, cart, formatCurrency, getActiveSaleName, isTaxEnabled, taxRate } = usePos();
   const router = useRouter();
   const { toast } = useToast();
 
@@ -69,10 +69,9 @@ export default function PaymentPage() {
     );
   }
 
-  const totalAmount = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const taxRate = 0.08;
-  const taxAmount = totalAmount * taxRate;
-  const finalTotal = totalAmount + taxAmount;
+  const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const taxAmount = isTaxEnabled ? subtotal * taxRate : 0;
+  const finalTotal = subtotal + taxAmount;
 
 
   return (

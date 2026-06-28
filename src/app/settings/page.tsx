@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
-import { Save, Settings, Building, Palette, ReceiptText, SlidersHorizontal, FileSpreadsheet, Plus, Trash2, Mail, Clock, Phone, Send, Loader2 } from 'lucide-react';
+import { Save, Settings, Building, Palette, ReceiptText, SlidersHorizontal, FileSpreadsheet, Plus, Trash2, Mail, Clock, Phone, Send, Loader2, Key } from 'lucide-react';
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -31,6 +31,8 @@ export default function SettingsPage() {
     companyName, setCompanyName, 
     companyAddress, setCompanyAddress,
     companyPhone, setCompanyPhone,
+    companyEmail, setCompanyEmail,
+    resendApiKey, setResendApiKey,
     reportEmails, setReportEmails,
     isDailyReportEnabled, setIsDailyReportEnabled,
     dailyReportTime, setDailyReportTime,
@@ -47,6 +49,8 @@ export default function SettingsPage() {
   const [currentCompanyName, setCurrentCompanyName] = useState(companyName);
   const [currentCompanyAddress, setCurrentCompanyAddress] = useState(companyAddress);
   const [currentCompanyPhone, setCurrentCompanyPhone] = useState(companyPhone);
+  const [currentCompanyEmail, setCurrentCompanyEmail] = useState(companyEmail);
+  const [currentResendApiKey, setCurrentResendApiKey] = useState(resendApiKey);
   const [currentReportEmails, setCurrentReportEmails] = useState(reportEmails);
   const [currentDailyReportTime, setCurrentDailyReportTime] = useState(dailyReportTime);
   const [activeSection, setActiveSection] = useState<SettingSection>("companyName");
@@ -65,11 +69,13 @@ export default function SettingsPage() {
     setCurrentCompanyName(companyName);
     setCurrentCompanyAddress(companyAddress);
     setCurrentCompanyPhone(companyPhone);
+    setCurrentCompanyEmail(companyEmail);
+    setCurrentResendApiKey(resendApiKey);
     setCurrentReportEmails(reportEmails);
     setCurrentDailyReportTime(dailyReportTime);
     setCurrentUpiId(upiId);
     setCurrentCsvMapping(csvMapping);
-  }, [companyName, companyAddress, companyPhone, reportEmails, dailyReportTime, upiId, csvMapping]);
+  }, [companyName, companyAddress, companyPhone, companyEmail, resendApiKey, reportEmails, dailyReportTime, upiId, csvMapping]);
 
   useEffect(() => {
     setCurrentTaxRatePercentage((taxRate * 100).toFixed(2));
@@ -79,6 +85,8 @@ export default function SettingsPage() {
     setCompanyName(currentCompanyName);
     setCompanyAddress(currentCompanyAddress);
     setCompanyPhone(currentCompanyPhone);
+    setCompanyEmail(currentCompanyEmail);
+    setResendApiKey(currentResendApiKey);
     setReportEmails(currentReportEmails);
     setDailyReportTime(currentDailyReportTime);
     toast({ title: "Company Info Saved" });
@@ -97,23 +105,28 @@ export default function SettingsPage() {
     setIsSendingReport(true);
     try {
       const now = new Date();
-      const istDate = now.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' });
-      
-      const todaySales = salesHistory.filter(sale => {
+      // IST Session Filter (9 AM - 11:59 PM)
+      const istOptions: Intl.DateTimeFormatOptions = { timeZone: 'Asia/Kolkata', year: 'numeric', month: 'numeric', day: 'numeric' };
+      const istDateString = now.toLocaleDateString('en-CA', istOptions); // YYYY-MM-DD
+      const sessionStart = new Date(`${istDateString}T09:00:00+05:30`);
+      const sessionEnd = new Date(`${istDateString}T23:59:59+05:30`);
+
+      const sessionSales = salesHistory.filter(sale => {
         const saleDate = new Date(sale.date);
-        const saleIstDate = saleDate.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' });
-        return saleIstDate === istDate;
+        return saleDate >= sessionStart && saleDate <= sessionEnd;
       });
 
-      const totalRevenue = todaySales.reduce((sum, s) => sum + s.totalAmount, 0);
-      const salesCount = todaySales.length;
+      const totalRevenue = sessionSales.reduce((sum, s) => sum + s.totalAmount, 0);
+      const salesCount = sessionSales.length;
       const emails = currentReportEmails.split(',').map(e => e.trim()).filter(e => e !== '');
 
       const result = await sendDailyReport({
         emails,
         totalRevenue,
         salesCount,
-        companyName: currentCompanyName
+        companyName: currentCompanyName,
+        fromEmail: currentCompanyEmail || undefined,
+        apiKey: currentResendApiKey || undefined
       });
 
       if (result.success) {
@@ -230,9 +243,26 @@ export default function SettingsPage() {
                     <Label htmlFor="company-address-input">Company Address</Label>
                     <Textarea id="company-address-input" value={currentCompanyAddress} onChange={(e) => setCurrentCompanyAddress(e.target.value)} rows={2} />
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="company-phone-input" className="flex items-center"><Phone className="mr-2 h-4 w-4" /> Company Phone Number</Label>
-                    <Input id="company-phone-input" value={currentCompanyPhone} onChange={(e) => setCurrentCompanyPhone(e.target.value)} placeholder="+91 12345 67890" />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="company-phone-input" className="flex items-center"><Phone className="mr-2 h-4 w-4" /> Company Phone</Label>
+                      <Input id="company-phone-input" value={currentCompanyPhone} onChange={(e) => setCurrentCompanyPhone(e.target.value)} placeholder="+91 12345 67890" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="company-email-input" className="flex items-center"><Mail className="mr-2 h-4 w-4" /> Company Email</Label>
+                      <Input id="company-email-input" type="email" value={currentCompanyEmail} onChange={(e) => setCurrentCompanyEmail(e.target.value)} placeholder="contact@lorvenpos.com" />
+                    </div>
+                  </div>
+                  <div className="space-y-2 border-t pt-4">
+                    <Label htmlFor="resend-api-key-input" className="flex items-center text-accent"><Key className="mr-2 h-4 w-4" /> Resend API Key (Optional)</Label>
+                    <Input 
+                      id="resend-api-key-input" 
+                      type="password" 
+                      value={currentResendApiKey} 
+                      onChange={(e) => setCurrentResendApiKey(e.target.value)} 
+                      placeholder="re_xxxxxxxxxxxxxx" 
+                    />
+                    <p className="text-[10px] text-muted-foreground italic">If provided, this key will be used for sending emails instead of the default system key.</p>
                   </div>
                   <div className="border-t pt-6 space-y-6">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

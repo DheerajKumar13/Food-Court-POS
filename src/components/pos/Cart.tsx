@@ -4,6 +4,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { usePos } from '@/context/PosContext';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { ShoppingCart, CreditCard, Delete } from 'lucide-react';
 import Link from 'next/link';
@@ -64,26 +65,50 @@ export function Cart() {
   const handleNumpadDigit = useCallback((digit: string) => {
     if (activeAction !== 'qty' || !selectedItemId) return;
 
-    setNumpadInput(prev => {
-      const val = !entryStarted ? digit : prev + digit;
-      if (val.length > 5) return prev;
-      
-      const num = parseFloat(val);
-      if (!isNaN(num)) {
-        updateCartItemQuantity(selectedItemId, num);
-      }
-      return val;
-    });
+    const currentVal = !entryStarted ? "" : numpadInput;
+    const nextVal = currentVal + digit;
+    
+    if (nextVal.length > 5) return;
+    
+    setNumpadInput(nextVal);
     setEntryStarted(true);
-  }, [activeAction, entryStarted, selectedItemId, updateCartItemQuantity]);
+    
+    const num = parseFloat(nextVal);
+    if (!isNaN(num)) {
+      updateCartItemQuantity(selectedItemId, num);
+    }
+  }, [activeAction, entryStarted, numpadInput, selectedItemId, updateCartItemQuantity]);
 
-  const handleClear = useCallback(() => {
-    setNumpadInput("");
+  const handleManualQuantityChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!selectedItemId) return;
+    const value = e.target.value;
+    
+    // Allow empty string for clearing
+    setNumpadInput(value);
     setEntryStarted(true);
-    if (selectedItemId) {
-      updateCartItemQuantity(selectedItemId, 0); // Triggers delete or zeroing
+    
+    if (value === "") return;
+    
+    const num = parseFloat(value);
+    if (!isNaN(num)) {
+      updateCartItemQuantity(selectedItemId, num);
     }
   }, [selectedItemId, updateCartItemQuantity]);
+
+  const handleDecrement = useCallback(() => {
+    if (!selectedItemId || !selectedItem) return;
+    
+    const newQty = selectedItem.quantity - 1;
+    updateCartItemQuantity(selectedItemId, newQty);
+    
+    // Update local numpad display to reflect the change
+    if (newQty > 0) {
+      setNumpadInput(newQty.toString());
+    } else {
+      setNumpadInput("");
+    }
+    setEntryStarted(false);
+  }, [selectedItemId, selectedItem, updateCartItemQuantity]);
 
   const handleActionSwitch = useCallback((action: 'qty' | 'discount') => {
     setActiveAction(action);
@@ -131,10 +156,15 @@ export function Cart() {
         {selectedItem && (
           <>
             <div className="p-3 bg-primary/10 rounded-lg mb-3 flex justify-between items-center border border-primary/10">
-              <h4 className="font-bold text-primary text-sm truncate max-w-[70%]">{selectedItem.name}</h4>
-              <span className="text-primary font-bold text-sm bg-background px-2 py-0.5 rounded shadow-inner min-w-[2rem] text-center">
-                {numpadInput || "0"}
-              </span>
+              <h4 className="font-bold text-primary text-sm truncate max-w-[50%]">{selectedItem.name}</h4>
+              <Input
+                type="number"
+                value={numpadInput}
+                onChange={handleManualQuantityChange}
+                className="h-9 w-24 text-center font-bold text-primary bg-background border-primary/30 focus-visible:ring-primary shadow-inner"
+                placeholder="0"
+                min="0"
+              />
             </div>
 
             <div className="grid grid-cols-4 gap-1 mb-3">
@@ -150,7 +180,7 @@ export function Cart() {
               <NumpadButton disabled variant="outline">+/-</NumpadButton>
               <NumpadButton onClick={() => handleNumpadDigit("0")}>0</NumpadButton>
               <NumpadButton disabled variant="outline">.</NumpadButton>
-              <NumpadButton onClick={handleClear} variant="outline" className="text-destructive"><Delete className="h-5 w-5" /></NumpadButton>
+              <NumpadButton onClick={handleDecrement} variant="outline" className="text-destructive"><Delete className="h-5 w-5" /></NumpadButton>
             </div>
           </>
         )}

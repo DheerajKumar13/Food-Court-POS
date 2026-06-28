@@ -86,6 +86,10 @@ export interface PosContextType {
   setCompanyAddress: (address: string) => void;
   companyPhone: string;
   setCompanyPhone: (phone: string) => void;
+  companyEmail: string;
+  setCompanyEmail: (email: string) => void;
+  resendApiKey: string;
+  setResendApiKey: (key: string) => void;
   reportEmails: string;
   setReportEmails: (emails: string) => void;
   isDailyReportEnabled: boolean;

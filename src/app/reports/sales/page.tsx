@@ -11,12 +11,14 @@ import { usePos } from '@/context/PosContext';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { BarChart3, FileText, Download, CalendarDays, XCircle, BarChartHorizontal, Package } from 'lucide-react';
+import { BarChart3, FileText, Download, CalendarDays, XCircle, BarChartHorizontal, Package, FileDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ClientFormattedDate } from '@/components/utils/ClientFormattedDate';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 export default function SalesReportPage() {
-  const { salesHistory, formatCurrency, categories } = usePos();
+  const { salesHistory, formatCurrency, categories, companyName } = usePos();
   const [startDate, setStartDate] = useState<Date | undefined>(undefined);
   const [endDate, setEndDate] = useState<Date | undefined>(undefined);
   const [isStartDatePickerOpen, setStartDatePickerOpen] = useState(false);
@@ -157,6 +159,110 @@ export default function SalesReportPage() {
     }
   };
 
+  const handleExportToPDF = () => {
+    if (filteredSales.length === 0) {
+      alert("No data to export for the selected period.");
+      return;
+    }
+
+    const doc = new jsPDF();
+    const IST_OPTIONS: Intl.DateTimeFormatOptions = { timeZone: 'Asia/Kolkata', hour12: true, dateStyle: 'medium', timeStyle: 'short' };
+    const istTime = new Date().toLocaleString('en-IN', IST_OPTIONS);
+
+    // Header
+    doc.setFontSize(22);
+    doc.setTextColor(41, 171, 226); // Primary Color
+    doc.text(companyName, 14, 20);
+    
+    doc.setFontSize(12);
+    doc.setTextColor(100);
+    doc.text(`Sales Report (IST)`, 14, 30);
+    doc.text(`Generated: ${istTime}`, 14, 37);
+
+    if (startDate || endDate) {
+      let period = "Period: ";
+      if (startDate) period += format(startDate, "PPP");
+      if (startDate && endDate) period += " - ";
+      if (endDate) period += format(endDate, "PPP");
+      doc.text(period, 14, 44);
+    }
+
+    // Summary Section
+    doc.setFontSize(14);
+    doc.setTextColor(0);
+    doc.text("Report Summary", 14, 55);
+    
+    autoTable(doc, {
+      startY: 60,
+      head: [['Total Revenue', 'Total Sales', 'Avg. Sale Value']],
+      body: [[
+        formatCurrency(totalRevenue),
+        totalSalesCount.toString(),
+        formatCurrency(averageSaleValue)
+      ]],
+      theme: 'grid',
+      headStyles: { fillColor: [41, 171, 226], textColor: [255, 255, 255] },
+    });
+
+    let currentY = (doc as any).lastAutoTable.finalY + 15;
+
+    // Item Performance
+    if (itemPerformance.length > 0) {
+      doc.text("Item Performance", 14, currentY);
+      autoTable(doc, {
+        startY: currentY + 5,
+        head: [['Rank', 'Item Name', 'Code', 'Units Sold', 'Revenue']],
+        body: itemPerformance.map((item, idx) => [
+          idx + 1,
+          item.name,
+          item.code,
+          item.itemCount,
+          formatCurrency(item.totalAmount)
+        ]),
+        theme: 'striped',
+        headStyles: { fillColor: [41, 171, 226] },
+      });
+      currentY = (doc as any).lastAutoTable.finalY + 15;
+    }
+
+    // Category Performance
+    if (categoryPerformance.length > 0) {
+      if (currentY > doc.internal.pageSize.getHeight() - 40) doc.addPage();
+      doc.text("Category Performance", 14, currentY);
+      autoTable(doc, {
+        startY: currentY + 5,
+        head: [['Rank', 'Category', 'Units Sold', 'Revenue']],
+        body: categoryPerformance.map((cat, idx) => [
+          idx + 1,
+          cat.name,
+          cat.itemCount,
+          formatCurrency(cat.totalAmount)
+        ]),
+        theme: 'striped',
+        headStyles: { fillColor: [0, 128, 128] }, // Accent color
+      });
+      currentY = (doc as any).lastAutoTable.finalY + 15;
+    }
+
+    // Sales History
+    if (currentY > doc.internal.pageSize.getHeight() - 40) doc.addPage();
+    doc.text("Sales History (Detailed)", 14, currentY);
+    autoTable(doc, {
+      startY: currentY + 5,
+      head: [['Sale ID', 'Date & Time (IST)', 'Items Qty', 'Total Amount']],
+      body: filteredSales.map((sale) => [
+        sale.id,
+        new Date(sale.date).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }),
+        sale.items.reduce((s, i) => s + i.quantity, 0),
+        formatCurrency(sale.totalAmount)
+      ]),
+      theme: 'striped',
+      headStyles: { fillColor: [100, 100, 100] },
+    });
+
+    doc.save(`sales_report_${new Date().getTime()}.pdf`);
+  };
+
   const clearFilters = () => {
     setStartDate(undefined);
     setEndDate(undefined);
@@ -181,10 +287,16 @@ export default function SalesReportPage() {
                   Overview of completed sales transactions and item performance.
                 </CardDescription>
               </div>
-              <Button onClick={handleExportToCSV} variant="outline" size="sm" disabled={noDataToExport}>
-                <Download className="mr-2 h-4 w-4" />
-                Download CSV
-              </Button>
+              <div className="flex gap-2 w-full sm:w-auto">
+                <Button onClick={handleExportToPDF} variant="outline" size="sm" disabled={noDataToExport} className="flex-1 sm:flex-none">
+                  <FileDown className="mr-2 h-4 w-4" />
+                  PDF
+                </Button>
+                <Button onClick={handleExportToCSV} variant="outline" size="sm" disabled={noDataToExport} className="flex-1 sm:flex-none">
+                  <Download className="mr-2 h-4 w-4" />
+                  CSV
+                </Button>
+              </div>
             </div>
             
             <div className="mt-6 p-4 border rounded-lg bg-muted/30 flex flex-col sm:flex-row justify-between items-center gap-4">

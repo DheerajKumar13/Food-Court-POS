@@ -15,6 +15,8 @@ const STORAGE_KEYS = {
   COMPANY_NAME: 'lorvenPosCompanyName',
   COMPANY_ADDRESS: 'lorvenPosCompanyAddress',
   COMPANY_PHONE: 'lorvenPosCompanyPhone',
+  COMPANY_EMAIL: 'lorvenPosCompanyEmail',
+  RESEND_API_KEY: 'lorvenPosResendApiKey',
   REPORT_EMAILS: 'lorvenPosReportEmails',
   IS_DAILY_REPORT_ENABLED: 'lorvenPosIsDailyReportEnabled',
   DAILY_REPORT_TIME: 'lorvenPosDailyReportTime',
@@ -27,15 +29,19 @@ const STORAGE_KEYS = {
   ITEMS: 'lorvenPosItems',
   CATEGORIES: 'lorvenPosCategories',
   SALES_HISTORY: 'lorvenPosSalesHistory',
+  LAST_ORDER_NUMBER: 'lorvenPosLastOrderNumber',
 };
 
 const DEFAULTS = {
   COMPANY_NAME: 'LorvenPOS',
   COMPANY_ADDRESS: '123 Tech Lane, Innovation City, 45678',
   COMPANY_PHONE: '',
+  COMPANY_EMAIL: '',
   TAX_RATE: 0.08,
   UPI_ID: 'your-upi-id@example',
   REPORT_TIME: '20:00',
+  STARTING_ORDER_NUMBER: 101,
+  SESSION_TIMEOUT_MS: 30 * 60 * 1000, // 30 minutes
   CSV_MAPPING: [
     { id: '1', field: 'name', header: 'name' },
     { id: '2', field: 'category', header: 'category' },
@@ -66,6 +72,8 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const [companyName, setCompanyNameState] = useState<string>(DEFAULTS.COMPANY_NAME);
   const [companyAddress, setCompanyAddressState] = useState<string>(DEFAULTS.COMPANY_ADDRESS);
   const [companyPhone, setCompanyPhoneState] = useState<string>(DEFAULTS.COMPANY_PHONE);
+  const [companyEmail, setCompanyEmailState] = useState<string>(DEFAULTS.COMPANY_EMAIL);
+  const [resendApiKey, setResendApiKeyState] = useState<string>('');
   const [reportEmails, setReportEmailsState] = useState<string>('');
   const [isDailyReportEnabled, setIsDailyReportEnabledState] = useState<boolean>(false);
   const [dailyReportTime, setDailyReportTimeState] = useState<string>(DEFAULTS.REPORT_TIME);
@@ -78,7 +86,8 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const [csvMapping, setCsvMappingState] = useState<CsvMapping>(DEFAULTS.CSV_MAPPING);
 
   const lastReportTriggeredRef = useRef<string | null>(null);
-  const saleNameCounterRef = useRef(101); 
+  const orderNumberCounterRef = useRef(DEFAULTS.STARTING_ORDER_NUMBER); 
+  const lastActivityRef = useRef<number>(Date.now());
 
   // Pending Sales (Tab System)
   const [pendingSales, setPendingSales] = useState<PendingSale[]>([]);
@@ -112,6 +121,12 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
       const storedPhone = load(STORAGE_KEYS.COMPANY_PHONE);
       if (storedPhone) setCompanyPhoneState(storedPhone);
 
+      const storedEmail = load(STORAGE_KEYS.COMPANY_EMAIL);
+      if (storedEmail) setCompanyEmailState(storedEmail);
+
+      const storedResendKey = load(STORAGE_KEYS.RESEND_API_KEY);
+      if (storedResendKey) setResendApiKeyState(storedResendKey);
+
       const storedEmails = load(STORAGE_KEYS.REPORT_EMAILS);
       if (storedEmails) setReportEmailsState(storedEmails);
 
@@ -139,9 +154,17 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
       const storedCsvMapping = load(STORAGE_KEYS.CSV_MAPPING);
       if (storedCsvMapping) setCsvMappingState(JSON.parse(storedCsvMapping));
 
+      const storedLastOrderNumber = load(STORAGE_KEYS.LAST_ORDER_NUMBER);
+      if (storedLastOrderNumber) {
+        orderNumberCounterRef.current = parseInt(storedLastOrderNumber);
+      } else {
+        orderNumberCounterRef.current = DEFAULTS.STARTING_ORDER_NUMBER;
+      }
+
       // Initialize pending sales after loading
       const initialSaleId = `SALE-${uuidv4().substring(0, 8).toUpperCase()}`;
-      setPendingSales([{ id: initialSaleId, name: "Order 100", items: [], createdAt: new Date().toISOString() }]);
+      const currentNum = orderNumberCounterRef.current;
+      setPendingSales([{ id: initialSaleId, name: currentNum.toString(), items: [], createdAt: new Date().toISOString() }]);
       setActiveSaleId(initialSaleId);
       
       // Mark initialization as finished
@@ -156,7 +179,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     }
   }, []);
 
-  // Save Core Data to LocalStorage only AFTER initial load is done
+  // Save Core Data to LocalStorage
   useEffect(() => {
     if (isInitialLoadPerformed.current) {
       localStorage.setItem(STORAGE_KEYS.ITEMS, JSON.stringify(items));
@@ -192,6 +215,23 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [theme]);
 
+  // Helper to filter sales for the 9 AM - 11:59 PM IST Session
+  const getSessionSales = useCallback(() => {
+    const now = new Date();
+    // Get current IST date
+    const istOptions: Intl.DateTimeFormatOptions = { timeZone: 'Asia/Kolkata', year: 'numeric', month: 'numeric', day: 'numeric' };
+    const istDateString = now.toLocaleDateString('en-CA', istOptions); // YYYY-MM-DD
+    
+    // Create boundaries for 9:00 AM and 11:59:59 PM IST for the current calendar day
+    const sessionStart = new Date(`${istDateString}T09:00:00+05:30`);
+    const sessionEnd = new Date(`${istDateString}T23:59:59+05:30`);
+
+    return salesHistory.filter(sale => {
+      const saleDate = new Date(sale.date);
+      return saleDate >= sessionStart && saleDate <= sessionEnd;
+    });
+  }, [salesHistory]);
+
   // Daily Report Trigger Logic (IST)
   useEffect(() => {
     if (!isDailyReportEnabled || !isInitialLoadPerformed.current) return;
@@ -210,14 +250,9 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
       });
 
       if (istTime === dailyReportTime && lastReportTriggeredRef.current !== istDate) {
-        const todaySales = salesHistory.filter(sale => {
-          const saleDate = new Date(sale.date);
-          const saleIstDate = saleDate.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' });
-          return saleIstDate === istDate;
-        });
-
-        const totalRevenue = todaySales.reduce((sum, s) => sum + s.totalAmount, 0);
-        const salesCount = todaySales.length;
+        const sessionSales = getSessionSales();
+        const totalRevenue = sessionSales.reduce((sum, s) => sum + s.totalAmount, 0);
+        const salesCount = sessionSales.length;
         const emails = reportEmails.split(',').map(e => e.trim()).filter(e => e !== '');
 
         if (emails.length > 0) {
@@ -225,7 +260,9 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
             emails,
             totalRevenue,
             salesCount,
-            companyName
+            companyName,
+            fromEmail: companyEmail || undefined,
+            apiKey: resendApiKey || undefined
           }).then(res => {
             if (res.success) {
               toast({ title: "Daily Report Sent", description: res.message });
@@ -240,7 +277,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
 
     const intervalId = setInterval(checkReportTime, 30000); 
     return () => clearInterval(intervalId);
-  }, [isDailyReportEnabled, dailyReportTime, salesHistory, reportEmails, companyName, toast]);
+  }, [isDailyReportEnabled, dailyReportTime, getSessionSales, reportEmails, companyName, companyEmail, resendApiKey, toast]);
 
   // Derived active cart
   const cart = useMemo(() => {
@@ -254,6 +291,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
       setIsAuthenticated(true);
       localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, 'lorven-authenticated');
       toast({ title: "Login Successful", description: "Welcome back to LorvenPOS!" });
+      lastActivityRef.current = Date.now();
       return true;
     }
     return false;
@@ -262,8 +300,32 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const logout = useCallback(() => {
     setIsAuthenticated(false);
     localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
-    toast({ title: "Logged Out" });
+    toast({ title: "Session Ended", description: "You have been logged out due to inactivity or manual logout." });
   }, [toast]);
+
+  // Session Timeout Logic
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const resetActivity = () => {
+      lastActivityRef.current = Date.now();
+    };
+
+    const checkInactivity = () => {
+      if (Date.now() - lastActivityRef.current > DEFAULTS.SESSION_TIMEOUT_MS) {
+        logout();
+      }
+    };
+
+    const activityEvents = ['mousedown', 'keydown', 'scroll', 'touchstart', 'mousemove'];
+    activityEvents.forEach(event => window.addEventListener(event, resetActivity));
+    const inactivityInterval = setInterval(checkInactivity, 30000);
+
+    return () => {
+      activityEvents.forEach(event => window.removeEventListener(event, resetActivity));
+      clearInterval(inactivityInterval);
+    };
+  }, [isAuthenticated, logout]);
 
   const setCompanyName = useCallback((name: string) => {
     const val = name.trim() || DEFAULTS.COMPANY_NAME;
@@ -280,6 +342,16 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
   const setCompanyPhone = useCallback((phone: string) => {
     setCompanyPhoneState(phone);
     localStorage.setItem(STORAGE_KEYS.COMPANY_PHONE, phone);
+  }, []);
+
+  const setCompanyEmail = useCallback((email: string) => {
+    setCompanyEmailState(email);
+    localStorage.setItem(STORAGE_KEYS.COMPANY_EMAIL, email);
+  }, []);
+
+  const setResendApiKey = useCallback((key: string) => {
+    setResendApiKeyState(key);
+    localStorage.setItem(STORAGE_KEYS.RESEND_API_KEY, key);
   }, []);
 
   const setReportEmails = useCallback((emails: string) => {
@@ -358,13 +430,21 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     setHasActiveCategorySelection(true);
   }, []);
 
+  // Unique Order Logic
+  const getNextOrderNumber = useCallback(() => {
+    const nextNum = orderNumberCounterRef.current + 1;
+    orderNumberCounterRef.current = nextNum;
+    localStorage.setItem(STORAGE_KEYS.LAST_ORDER_NUMBER, nextNum.toString());
+    return nextNum;
+  }, []);
+
   const startNewSale = useCallback((): string => {
     const id = `SALE-${uuidv4().substring(0, 8).toUpperCase()}`;
-    const name = `Order ${saleNameCounterRef.current++}`;
-    setPendingSales(prev => [...prev, { id, name, items: [], createdAt: new Date().toISOString() }]);
+    const nextNum = getNextOrderNumber();
+    setPendingSales(prev => [...prev, { id, name: nextNum.toString(), items: [], createdAt: new Date().toISOString() }]);
     setActiveSaleId(id);
     return id;
-  }, []);
+  }, [getNextOrderNumber]);
 
   const switchToSale = useCallback((saleId: string) => {
     setActiveSaleId(saleId);
@@ -387,17 +467,14 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     setPendingSales(prev => {
       const psIndex = prev.findIndex(p => p.id === activeSaleId);
       if (psIndex === -1) return prev;
-
       const ps = prev[psIndex];
       const existingIndex = ps.items.findIndex(i => i.id === item.id);
-      
       const newItems = [...ps.items];
       if (existingIndex !== -1) {
         newItems[existingIndex] = { ...newItems[existingIndex], quantity: newItems[existingIndex].quantity + qty };
       } else {
         newItems.push({ ...item, quantity: qty });
       }
-
       const nextPending = [...prev];
       nextPending[psIndex] = { ...ps, items: newItems };
       return nextPending;
@@ -421,26 +498,28 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     const active = pendingSales.find(s => s.id === activeSaleId);
     if (!active || active.items.length === 0) return null;
     
-    const total = active.items.reduce((sum, i) => sum + i.price * i.quantity, 0);
+    const subtotal = active.items.reduce((sum, i) => sum + i.price * i.quantity, 0);
+    const taxAmount = isTaxEnabled ? subtotal * taxRate : 0;
+    const total = subtotal + taxAmount;
+    
     const newSale: Sale = { id: active.id, items: [...active.items], totalAmount: total, date: new Date().toISOString() };
-    
     setSalesHistory(prev => [newSale, ...prev]);
-    
+
     if (pendingSales.length > 1) {
       setPendingSales(prev => prev.filter(s => s.id !== activeSaleId));
       setActiveSaleId(pendingSales.find(s => s.id !== activeSaleId)?.id || null);
     } else {
-      clearCart();
+      const nextId = `SALE-${uuidv4().substring(0, 8).toUpperCase()}`;
+      const nextNum = getNextOrderNumber();
+      setPendingSales([{ id: nextId, name: nextNum.toString(), items: [], createdAt: new Date().toISOString() }]);
+      setActiveSaleId(nextId);
     }
     return newSale.id;
-  }, [activeSaleId, pendingSales, clearCart]);
+  }, [activeSaleId, pendingSales, isTaxEnabled, taxRate, getNextOrderNumber]);
 
   const formatCurrency = useCallback((amount: number): string => {
     const safeAmount = (typeof amount === 'number' && !isNaN(amount)) ? amount : 0;
-    return `\u20B9${safeAmount.toLocaleString('en-IN', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })}`;
+    return `\u20B9${safeAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   }, []);
 
   const historicalSalesDataString = useMemo(() => {
@@ -466,22 +545,22 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     selectedCategory, setSelectedCategory, hasActiveCategorySelection, formatCurrency, getItemById,
     pendingSales, activeSaleId, startNewSale, switchToSale, deletePendingSale, renamePendingSale, getActiveSaleName,
     companyName, setCompanyName, companyAddress, setCompanyAddress, companyPhone, setCompanyPhone,
+    companyEmail, setCompanyEmail, resendApiKey, setResendApiKey,
     reportEmails, setReportEmails, isDailyReportEnabled, setIsDailyReportEnabled, dailyReportTime, setDailyReportTime,
     theme, setTheme, isTaxEnabled, setIsTaxEnabled, taxRate, setTaxRate, upiId, setUpiId,
     isTokenSystemEnabled, setIsTokenSystemEnabled,
     csvMapping, setCsvMapping,
   }), [
-    isAuthenticated, login, logout,
-    items, categories, cart, salesHistory, historicalSalesDataString,
+    isAuthenticated, login, logout, items, categories, cart, salesHistory, historicalSalesDataString,
     addItemToContext, editItemInContext, deleteItemFromContext, addCategoryToContext, deleteCategory,
     addToCart, removeFromCart, updateCartItemQuantity, clearCart, completeSale,
     selectedCategory, setSelectedCategory, hasActiveCategorySelection, formatCurrency, getItemById,
     pendingSales, activeSaleId, startNewSale, switchToSale, deletePendingSale, renamePendingSale, getActiveSaleName,
     companyName, setCompanyName, companyAddress, setCompanyAddress, companyPhone, setCompanyPhone,
+    companyEmail, setCompanyEmail, resendApiKey, setResendApiKey,
     reportEmails, setReportEmails, isDailyReportEnabled, setIsDailyReportEnabled, dailyReportTime, setDailyReportTime,
     theme, setTheme, isTaxEnabled, setIsTaxEnabled, taxRate, setTaxRate, upiId, setUpiId,
-    isTokenSystemEnabled, setIsTokenSystemEnabled,
-    csvMapping, setCsvMapping,
+    isTokenSystemEnabled, setIsTokenSystemEnabled, csvMapping, setCsvMapping,
   ]);
 
   if (isAuthLoading) {
@@ -492,11 +571,7 @@ export const PosProvider = ({ children }: { children: ReactNode }) => {
     );
   }
 
-  return (
-    <PosContext.Provider value={contextValue}>
-      {children}
-    </PosContext.Provider>
-  );
+  return <PosContext.Provider value={contextValue}>{children}</PosContext.Provider>;
 };
 
 export const usePos = () => {
